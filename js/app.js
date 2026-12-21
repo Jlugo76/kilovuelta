@@ -175,6 +175,7 @@ function drawYear(rows){
   $("all").textContent="Total acumulado · "+rows.length+" cargas · "+fmt(all.energy)+" kWh · "+money(all.cents)
 }
 function render(){
+  displayBills()
   $("month").value=period
   $("next").disabled=period>=localTime().slice(0,7)
   $("setup").hidden=state.config.price!==null
@@ -295,7 +296,7 @@ function showPrices(){
   $("fixed").textContent=valid?"Potencia en 30 días · "+money(cost)+" antes de impuestos":""
 }
 $("preset").oninput=()=>{
-  const keys=["price","tax","vat","peak","valley","peakRate","valleyRate","surplus"]
+  const keys=billKeys
   const terms=$("preset").value.trim().split(";")
   const numbers=terms.map(t=>Number(t.trim().replace(",",".")))
   const ok=terms.length===keys.length && terms.every(t=>t.trim()) && numbers.every(n=>Number.isFinite(n)&&n>=0)
@@ -376,5 +377,58 @@ window.addEventListener("storage",event=>{
     if(reload()) render()
   }
 })
+// El fragmento del enlace se procesa en el navegador. No se guarda en GitHub.
+const billKeys=["price","tax","vat","peak","valley","peakRate","valleyRate","surplus"]
+function parseBill(text){
+  const [month,...values]=text.split(",")
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || values.length!==9 ||
+     values.some(v=>!/^\d+(\.\d{1,10})?$/.test(v) || Number(v)>1000000)) return null
+  const config=Object.fromEntries(billKeys.map((key,i)=>[key,Number(values[i])]))
+  if(config.vat>100 || config.tax>100) return null
+  return {month,config,total:Number(values[8])}
+}
+function displayBills(){
+  const target=$("bills")
+  target.replaceChildren()
+  target.hidden=!state.bills?.length
+  if(target.hidden) return
+  target.append(element("summary","Facturas de luz · "+state.bills.length))
+  for(const bill of state.bills){
+    const entry=element("p")
+    const month=new Date(bill.month+"-01T12:00").toLocaleString("es-ES",{month:"long",year:"numeric"})
+    entry.append(element("b",month+" · "+money(Math.round(bill.total*100))),
+      element("small","Total de la vivienda · "+fmt(homeRate(bill.config),6)+" €/kWh con impuestos"))
+    target.append(entry)
+  }
+}
+function importBills(){
+  if(!location.hash.startsWith("#luz=")) return
+  const bills=location.hash.slice(5).split("_").map(parseBill)
+  if(!bills.length || bills.includes(null) || bills.length>60){
+    showMessage("El enlace de tarifa está incompleto.")
+    return
+  }
+  const byMonth=new Map((state.bills||[]).map(b=>[b.month,b]))
+  for(const bill of bills) byMonth.set(bill.month,bill)
+  const sorted=[...byMonth.values()].sort((a,b)=>b.month.localeCompare(a.month))
+  const latest=sorted[0]
+  const clean=()=>history.replaceState(null,"",location.pathname+location.search)
+  if(JSON.stringify(sorted)===JSON.stringify(state.bills) && billKeys.every(k=>state.config[k]===latest.config[k])){
+    clean()
+    showMessage("La tarifa ya estaba guardada en este navegador.")
+    return
+  }
+  const prompt="Importar "+bills.length+" factura(s) de luz en este navegador y usar la tarifa de "+latest.month+" para nuevas cargas en casa ("+fmt(homeRate(latest.config),6)+" €/kWh). ¿Continuar?"
+  if(!confirm(prompt)){clean();return}
+  try{
+    persist({...state,bills:sorted,config:{...state.config,...latest.config}})
+    clean()
+    render()
+    showMessage("Tarifa de casa actualizada. Consulta las facturas en Ajustes.")
+  }catch(error){showMessage(error.message)}
+}
+
 reload()
 render()
+importBills()
+window.addEventListener("hashchange",importBills)

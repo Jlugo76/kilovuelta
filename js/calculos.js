@@ -50,6 +50,11 @@ function validSession(row){
 
 function validState(data){
   if(data?.version!==1 || !validConfig(data.config) || !Array.isArray(data.rows)) return false
+  if(data.bills!==undefined){
+    if(!Array.isArray(data.bills) || data.bills.some(b=>!b || !/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month) ||
+      !Number.isFinite(b.total) || b.total<0 || !b.config ||
+      !["price","tax","vat","peak","valley","peakRate","valleyRate","surplus"].every(k=>Number.isFinite(b.config[k]) && b.config[k]>=0))) return false
+  }
   const ids=new Set()
   for(const row of data.rows){
     if(!validSession(row) || ids.has(row.id)) return false
