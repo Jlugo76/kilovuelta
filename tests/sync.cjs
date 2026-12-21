@@ -1,0 +1,49 @@
+// Ejecutar con node tests/sync.cjs
+const fs=require("node:fs")
+const path=require("node:path")
+const assert=require("node:assert/strict")
+const source=["calculos.js","sync.js"].map(file=>fs.readFileSync(path.join(__dirname,"../js",file),"utf8")).join("\n")
+const {mergeHistory,reconcileHistory}=new Function(source+"\nreturn {mergeHistory,reconcileHistory}")()
+
+// Datos sintéticos.
+const defaults={capacity:60,loss:0,price:null,tax:0,vat:0,peak:0,valley:0,peakRate:0,valleyRate:0,surplus:0}
+const row=n=>({id:"test"+n,date:"2020-05-0"+n+"T00:00",km:n*10,start:10,end:60,place:"Fuera",
+  measured:30,energy:30,provider:"test",minutes:60,cents:1500,rate:0.5,config:defaults})
+const data=(...rows)=>({version:1,config:defaults,rows})
+const a=row(1),b=row(2),c=row(3)
+const changed={...a,end:70}
+const fromCloud={...data(a),config:{...defaults,price:0.5}}
+const merge=(base,x,y)=>mergeHistory(base,x,y,defaults)
+assert.deepEqual(merge(null,data(),fromCloud),fromCloud)
+assert.deepEqual(merge(null,data(a,b),data(a,c)),data(a,c,b))
+assert.deepEqual(merge(null,data({...a,id:"alt"}),data(a)),data(a))
+assert.deepEqual(merge(data(a),data(),data(a,b)),data(b))
+assert.deepEqual(merge(data(a),data(a,b),data(changed)),data(changed,b))
+assert.deepEqual(merge(data(a),data(a),data()),data())
+assert.throws(()=>merge(data(a),data(changed),data()),/pendientes/)
+assert.throws(()=>merge(data(a),data(changed),data({...a,end:65})),/pendientes/)
+assert.deepEqual(mergeHistory(data(a),data(changed),data(),defaults,()=>"local"),data(changed))
+assert.throws(()=>merge(null,data(a),data({...b,km:1})),/kilometraje/)
+assert.throws(()=>merge(null,data(),{version:0}),/válido/)
+const bill={month:"2020-05",total:30,config:fromCloud.config}
+assert.deepEqual(merge(null,{...data(),bills:[bill]},{...data(),bills:[bill]}).bills,[bill])
+async function test(){
+  let current=null,writes=0
+  const read=async()=>current
+  const write=async(version,payload)=>{
+    writes++
+    if(writes===2) current={revision:2,data:data(a,c)}
+    if((current?.revision??null)!==version) return null
+    current={revision:(version??0)+1,data:payload}
+    return current
+  }
+  const sync=(base,local)=>reconcileHistory({base,local,defaults,read,write})
+  assert.deepEqual((await sync(null,data(a))).data,data(a))
+  assert.deepEqual((await sync(null,data())).data,data(a))
+  assert.equal(writes,1)
+  assert.deepEqual((await sync(data(a),data(a,b))).data,data(a,c,b))
+  assert.equal(writes,3)
+  current=null
+  await assert.rejects(sync(data(a),data(a,b)),/vinculado/)
+}
+test().then(()=>console.log("OK")).catch(e=>{console.error(e);process.exitCode=1})
