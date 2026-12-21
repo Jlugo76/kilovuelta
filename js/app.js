@@ -3,7 +3,10 @@
 const $=id=>document.getElementById(id)
 const form=$("session")
 const field=name=>form.elements.namedItem(name)
-const storageKey="kilovuelta.ev3.v1"
+const guestKey="kilovuelta.ev3.v1"
+let storageKey=guestKey
+let cloudBase=null
+let afterSave=()=>{}
 const defaults={
   capacity:58.3, loss:0, price:null, tax:0, vat:0,
   peak:0, valley:0, peakRate:0, valleyRate:0, surplus:0
@@ -39,8 +42,14 @@ let period=localTime().slice(0,7)
 function reload(){
   try{
     snapshot=localStorage.getItem(storageKey)
+    cloudBase=null
     if(snapshot){
-      const loaded=JSON.parse(snapshot)
+      const cache=JSON.parse(snapshot)
+      const loaded=storageKey===guestKey?cache:cache.local
+      if(storageKey!==guestKey){
+        if(cache.base!==null && !validState(cache.base)) throw Error()
+        cloudBase=cache.base
+      }
       if(!validState(loaded)) throw new Error()
       state=loaded
     }else state={version:1,config:{...defaults},rows:[]}
@@ -51,11 +60,12 @@ function reload(){
     return false
   }
 }
-function persist(next,replace=false){
+function persist(next,replace=false,synced=false){
   if(!validState(next)) throw new Error("Revisa las fechas, el precio y el orden del kilometraje.")
-  const data=JSON.stringify(next)
+  const base=synced?next:cloudBase
+  const data=JSON.stringify(storageKey===guestKey?next:{local:next,base})
   try{
-    if(!replace && (localStorage.getItem(storageKey)!==snapshot || (snapshot && !validState(JSON.parse(snapshot))))){
+    if(!replace && (localStorage.getItem(storageKey)!==snapshot || (snapshot && !validState(storageKey===guestKey?JSON.parse(snapshot):JSON.parse(snapshot).local)))){
       throw new Error("conflict")
     }
     localStorage.setItem(storageKey,data)
@@ -65,6 +75,8 @@ function persist(next,replace=false){
   }
   snapshot=data
   state=next
+  cloudBase=base
+  if(!synced) afterSave()
   showMessage("")
 }
 function selectPeriod(value){
@@ -473,7 +485,7 @@ $("json").onchange=async event=>{
   try{
     const copy=JSON.parse(await file.text())
     if(!validState(copy)) throw new Error("Copia no válida.")
-    const ok=confirm("La copia contiene "+copy.rows.length+" cargas. ¿Sustituir los "+state.rows.length+" registros y la tarifa de este navegador?")
+    const ok=confirm("La copia contiene "+copy.rows.length+" cargas. ¿Sustituir los "+state.rows.length+" registros y la tarifa"+(storageKey===guestKey?" de este navegador?":" de tu cuenta en todos los dispositivos?"))
     if(!ok) return
     persist(copy,true)
     const last=rowsByDate(copy.rows).at(-1)
@@ -483,7 +495,7 @@ $("json").onchange=async event=>{
 }
 window.addEventListener("storage",event=>{
   if((event.key===storageKey || event.key===null) && !document.querySelector("dialog[open]")){
-    if(reload()) render()
+    if(reload()){render();afterSave()}
   }
 })
 // El fragmento del enlace se procesa en el navegador. No se guarda en GitHub.
@@ -527,7 +539,7 @@ function importBills(){
     showMessage("La tarifa ya estaba guardada en este navegador.")
     return
   }
-  const prompt="Importar "+bills.length+" factura(s) de luz en este navegador y usar la tarifa de "+latest.month+" para nuevas cargas en casa ("+fmt(homeRate(latest.config),6)+" €/kWh). ¿Continuar?"
+  const prompt="Importar "+bills.length+" factura(s) de luz en "+(storageKey===guestKey?"este navegador":"tu cuenta")+" y usar la tarifa de "+latest.month+" para nuevas cargas en casa ("+fmt(homeRate(latest.config),6)+" €/kWh). ¿Continuar?"
   if(!confirm(prompt)){clean();return}
   try{
     persist({...state,bills:sorted,config:{...state.config,...latest.config}})
@@ -554,7 +566,7 @@ function importCharges(){
     const skipped=batch.length-fresh.length
     const note=skipped?" Ya registradas en este navegador o repetidas en el enlace: "+skipped+".":""
     if(fresh.length){
-      if(!confirm("¿Añadir al historial de este navegador?\n"+summary+"\nSe conservarán los registros anteriores."+note)){
+      if(!confirm("¿Añadir al historial de "+(storageKey===guestKey?"este navegador":"tu cuenta")+"?\n"+summary+"\nSe conservarán los registros anteriores."+note)){
         clean()
         return
       }
@@ -562,7 +574,7 @@ function importCharges(){
     }
     clean()
     selectPeriod(rowsByDate(batch).at(-1).date.slice(0,7))
-    showMessage(fresh.length?"Importación completada · "+summary+note:"Estas recargas ya están guardadas en este navegador.")
+    showMessage(fresh.length?"Importación completada · "+summary+note:"Estas recargas ya están guardadas.")
   }catch(error){
     showMessage(error instanceof URIError?"El enlace de recargas está incompleto.":error.message)
   }
@@ -571,7 +583,6 @@ function importLink(){
   importBills()
   importCharges()
 }
-const loaded=reload()
-render()
-if(loaded) importLink()
 window.addEventListener("hashchange",importLink)
+reload()
+render()

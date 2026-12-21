@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
-  <link rel="stylesheet" href="css/estilos.css?v=5">
-  <script src="js/calculos.js?v=5" defer></script>
+  <link rel="stylesheet" href="css/estilos.css?v=6">
+  <script src="js/calculos.js?v=6" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/app.js?v=5" defer></script>
+  <script src="js/sync.js?v=6" defer></script>
+  <script src="js/app.js?v=6" defer></script>
+  <script src="js/nube.js?v=6" defer></script>
 </head>
 <body>
 <header>
  <div class="brand"><span>ϟ</span> Kilovuelta</div>
+ <button id="accountButton" aria-haspopup="dialog" type="button">Iniciar sesión</button>
  <nav><button data-show="simulator">Simulador</button><button data-show="settings">Ajustes</button><button class="primary" id="new">＋ Nueva carga</button></nav>
 </header>
 <main>
@@ -34,8 +37,24 @@
   <section class="history" id="records"><h2>Historial del mes</h2><div id="history"></div></section>
  </div>
  <section><h2 id="year"></h2><div id="annual"></div><p id="all"></p></section>
- <footer><small>Los registros se guardan en este navegador.</small><nav><button id="backup">Guardar copia</button><button id="restore">Importar copia</button><input type="file" id="json" accept=".json" hidden></nav></footer>
+ <footer><small id="saveMode">Los registros se guardan en este navegador.</small><nav><button id="backup">Guardar copia</button><button id="restore">Importar copia</button><input type="file" id="json" accept=".json" hidden></nav></footer>
 </main>
+<dialog id="account" aria-labelledby="accountTitle">
+ <div class="row"><h2 id="accountTitle">Mi cuenta</h2><button class="close" type="button" aria-label="Cerrar">×</button></div>
+ <form id="login">
+  <small>Usa la misma cuenta de Kilovuelta en todos tus dispositivos.</small>
+  <label>Correo electrónico<input type="email" id="loginEmail" autocomplete="username" required></label>
+  <label>Contraseña<input type="password" id="loginPassword" autocomplete="current-password" required></label>
+  <button class="primary" id="loginSubmit">Iniciar sesión</button>
+ </form>
+ <div id="connected" hidden>
+  <b id="identity"></b>
+  <small id="syncSummary"></small>
+  <button id="transfer" class="primary" type="button" hidden>Incorporar datos de este navegador</button>
+  <div class="row"><button id="refreshCloud" type="button">Sincronizar ahora</button><button id="logout" type="button">Cerrar sesión</button></div>
+ </div>
+ <small id="cloudNote" role="status"></small>
+</dialog>
 <dialog id="trips" aria-labelledby="tripsTitle">
  <div class="row tripHeader">
   <div><h2 id="tripsTitle">Km entre cargas</h2><small id="tripMonth"></small></div>
