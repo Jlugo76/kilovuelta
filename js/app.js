@@ -319,12 +319,16 @@ function simulate(){
   }
   const {capacity,loss}=state.config
   const {energy}=estimate(start,end,capacity,loss,null,0,null)
-  for(const power of [1.4,1.8,2,2.3,2.5,3,3.6,4.6]){
+  for(const power of [1.4,1.8,2,2.3,2.5,3,3.6,4.6,11,50,100]){
+    const effectivePower=power===100?98:power
+    const label=power===100?"100 kW (98 kW efectivos)":fmt(power,power<10?1:0)+" kW"
+    const minutes=energy*60/effectivePower
+    const time=minutes<1?"Menos de 1 min":duration(minutes)
     const line=element("tr")
-    line.append(element("td",fmt(power,1)+" kW"),element("td",duration(energy*60/power)))
+    line.append(element("td",label),element("td",time))
     $("times").append(line)
   }
-  $("basis").textContent="Potencia constante · "+fmt(capacity,1)+" kWh de referencia · "+fmt(loss,1)+" % de pérdidas."
+  $("basis").textContent="Potencia constante · "+fmt(capacity,1)+" kWh de referencia · "+fmt(loss,1)+" % de pérdidas. En carga rápida, la potencia puede bajar durante la sesión y alargar el tiempo real."
 }
 $("simulator").oninput=simulate
 document.querySelectorAll("[data-show]").forEach(button=>{
