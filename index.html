@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
-  <link rel="stylesheet" href="css/estilos.css">
-  <script src="js/calculos.js?v=3" defer></script>
+  <link rel="stylesheet" href="css/estilos.css?v=4">
+  <script src="js/calculos.js?v=4" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/app.js?v=3" defer></script>
+  <script src="js/app.js?v=4" defer></script>
 </head>
 <body>
 <header>
@@ -36,6 +36,17 @@
  <section><h2 id="year"></h2><div id="annual"></div><p id="all"></p></section>
  <footer><small>Los registros se guardan en este navegador.</small><nav><button id="backup">Guardar copia</button><button id="restore">Importar copia</button><input type="file" id="json" accept=".json" hidden></nav></footer>
 </main>
+<dialog id="trips" aria-labelledby="tripsTitle">
+ <div class="row tripHeader">
+  <div><h2 id="tripsTitle">Km entre cargas</h2><small id="tripMonth"></small></div>
+  <button type="button" class="close" aria-label="Cerrar resumen">×</button>
+ </div>
+ <div id="tripScroll">
+  <p id="tripSummary"></p>
+  <small id="tripHint"></small>
+  <div id="tripList"></div>
+ </div>
+</dialog>
 <dialog id="charge" aria-labelledby="title">
  <div class="row"><h2 id="title">Nueva carga</h2><button class="close" aria-label="Cerrar">×</button></div>
  <form id="session">

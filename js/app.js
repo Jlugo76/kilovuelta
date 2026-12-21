@@ -181,6 +181,64 @@ function drawYear(rows){
   const all=aggregate(rows)
   $("all").textContent="Total acumulado · "+rows.length+" cargas · "+fmt(all.energy)+" kWh · "+money(all.cents)
 }
+function distanceTile(value){
+  const button=action(undefined,()=>{
+    drawTrips()
+    $("trips").showModal()
+    $("tripScroll").scrollTop=0
+  })
+  button.className="metric distanceTile"
+  button.setAttribute("aria-haspopup","dialog")
+  button.setAttribute("aria-controls","trips")
+  button.append(element("small","Km entre cargas"),element("strong",value),element("span","Ver tramos ›"))
+  return button
+}
+function tripEndpoint(row,first){
+  const soc=first?row.end:row.start
+  const label=first?"Tras cargar":"Antes de cargar"
+  const date=shortDate(row)+" · "+row.date.slice(11)
+  const button=action(undefined,()=>openCharge(row))
+  button.className="tripEndpoint"
+  button.setAttribute("aria-label","Editar carga del "+date+", "+label.toLowerCase()+", "+
+    (row.km===null?"sin kilometraje":fmt(row.km,0)+" km")+", "+(soc===null?"sin batería registrada":soc+" %"))
+  button.append(element("small",label),element("b",date),
+    element("span",(row.km===null?"—":fmt(row.km,0))+" km"),
+    element("span",(soc===null?"—":fmt(soc,Number.isInteger(soc)?0:2))+" %"),
+    element("small","Editar","tripEdit"))
+  return button
+}
+function drawTrips(){
+  const trips=tripsForMonth(rowsByDate(state.rows),period)
+  const known=trips.filter(t=>t.distance!==null)
+  const total=known.reduce((sum,t)=>sum+t.distance,0)
+  const list=$("tripList")
+  list.replaceChildren()
+  $("tripMonth").textContent=new Date(period+"-01T12:00").toLocaleDateString("es-ES",{month:"long",year:"numeric"})
+  $("tripSummary").textContent=trips.length?
+    (known.length?fmt(total,0)+" km":"Distancia pendiente")+" · "+trips.length+(trips.length===1?" tramo":" tramos")+
+    (known.length && known.length<trips.length?" ("+(trips.length-known.length)+" sin km)":""):
+    "Sin tramos este mes"
+  $("tripHint").textContent=trips.length?
+    "Cada tramo cuenta en el mes de la segunda carga. La batería usada es la diferencia entre ambos niveles. Puedes editar cada carga para completar los datos.":
+    "Hace falta una carga en este mes y otra anterior. Anota el odómetro y los porcentajes de batería en ambas."
+  for(const {from,to,distance,used} of trips){
+    const card=element("article",undefined,"tripCard")
+    const result=element("div",undefined,"tripResult")
+    const km=distance===null?"— km":fmt(distance,0)+" km"
+    const battery=used===null?"— %":fmt(Math.abs(used),Math.abs(used-Math.round(used))<1e-8?0:2)+" %"
+    for(const [label,value] of [["Recorridos",km],[used<0?"Aumento de batería":"Batería usada",battery]]){
+      const metric=element("div")
+      metric.append(element("small",label),element("strong",value))
+      result.append(metric)
+    }
+    const ends=element("div",undefined,"tripEnds")
+    const arrow=element("span","→")
+    arrow.setAttribute("aria-hidden","true")
+    ends.append(tripEndpoint(from,true),arrow,tripEndpoint(to,false))
+    card.append(result,ends)
+    list.append(card)
+  }
+}
 function render(){
   displayBills()
   $("month").value=period
@@ -193,12 +251,13 @@ function render(){
     summaryTile("Gasto mensual",money(total.cents)),
     summaryTile("Energía",fmt(total.energy)+" kWh"),
     summaryTile("Sesiones",month.length),
-    summaryTile("Km entre cargas",month.some(r=>r.delta!==null)?fmt(total.distance,0):"—")
+    distanceTile(month.some(r=>r.delta!==null)?fmt(total.distance,0):"—")
   )
   drawChart(month)
   drawBreakdown(month,total)
   drawHistory(month)
   drawYear(rows)
+  if($("trips").open) drawTrips()
 }
 $("prev").onclick=()=>moveMonth(-1)
 $("next").onclick=()=>moveMonth(1)
@@ -289,7 +348,7 @@ form.onsubmit=event=>{
   try{
     persist({...state,rows:[...rows,row]})
     $("charge").close()
-    selectPeriod(row.date.slice(0,7))
+    selectPeriod($("trips").open?period:row.date.slice(0,7))
   }catch(error){$("alert").textContent=error.message}
 }
 $("delete").onclick=()=>{

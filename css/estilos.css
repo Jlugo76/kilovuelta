@@ -162,3 +162,38 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
 #setup {background:var(--mint);border-radius:16px;padding:13px 18px;margin-bottom:16px}
 #config {margin-top:18px}
 #config small {margin-top:8px}
+
+/* Detalle de los recorridos entre cargas consecutivas */
+.distanceTile {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;
+  align-items:center;text-align:left;font-weight:400;border-color:#b9d9cf;
+}
+.distanceTile small {grid-column:1/-1}
+.distanceTile span {color:var(--teal);font-size:14px;font-weight:600;margin-top:8px}
+.distanceTile:hover {border-color:var(--teal);background:#f4faf8}
+#trips {width:min(510px,95vw);padding:0;overflow:hidden}
+#trips[open] {display:flex;flex-direction:column}
+.tripHeader {padding:16px 21px;flex-wrap:nowrap;border-bottom:1px solid var(--line)}
+#tripMonth::first-letter {text-transform:uppercase}
+#tripScroll {padding:18px 21px 22px;overflow:auto;overscroll-behavior:contain}
+#tripSummary {font-size:18px;font-weight:700;letter-spacing:-.03em}
+#tripHint {margin-top:5px}
+.tripCard {border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:16px}
+.tripResult,.tripEnds {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));text-align:center}
+.tripResult {background:linear-gradient(115deg,#ddf5eb,#f2faf7);padding:12px 0}
+.tripResult>div+div {border-left:1px solid #cce5db}
+.tripResult strong {display:block;color:#07695b;font-size:clamp(20px,5.5vw,25px);letter-spacing:-.04em;overflow-wrap:anywhere}
+.tripEnds {position:relative}
+.tripEnds>span {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;color:var(--teal);font-size:21px}
+.tripEndpoint {border:0;border-radius:0;padding:14px 10px;font-weight:400;font-size:15px}
+.tripEndpoint b,.tripEndpoint span {display:block;overflow-wrap:anywhere}
+.tripEndpoint b {margin:3px 0 7px;font-size:14px}
+.tripEdit {color:var(--teal);font-weight:600;margin-top:8px;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:1100px) and (min-width:901px),(max-width:540px){
+  .distanceTile span {font-size:0}
+  .distanceTile span:after {content:"›";font-size:23px;line-height:1}
+}
+@media (max-width:420px){
+  .tripHeader,#tripScroll {padding:14px}
+  .tripEndpoint b,.tripCard small {font-size:13px}
+}

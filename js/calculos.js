@@ -10,6 +10,17 @@ function rowsByDate(rows){
   return {...r,delta}
  })
 }
+// Se emparejan las cargas antes de filtrar el mes, incluso en cambios de año.
+function tripsForMonth(sorted,month){
+  const trips=[]
+  for(let i=1;i<sorted.length;i++){
+    const from=sorted[i-1],to=sorted[i]
+    if(!to.date.startsWith(month)) continue
+    const used=from.end==null || to.start==null ? null : from.end-to.start
+    trips.push({from,to,distance:to.delta,used})
+  }
+  return trips.reverse()
+}
 function homeRate(config){
   return config.price*(1+config.tax/100)*(1+config.vat/100)
 }
