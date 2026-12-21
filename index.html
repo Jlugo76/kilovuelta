@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f6">
+  <title>Kilovuelta · Kia EV3</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <script src="js/calculos.js" defer></script>
+  <script src="js/foto.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+<header>
+ <div class="brand"><span>ϟ</span> Kilovuelta</div>
+ <nav><button data-show="simulator">Simulador</button><button data-show="settings">Ajustes</button><button class="primary" id="new">＋ Nueva carga</button></nav>
+</header>
+<main>
+ <div class="row heading">
+  <div><small>Kia EV3 Earth · MY27</small><h1>Mis cargas</h1></div>
+  <div class="period"><button id="prev" aria-label="Mes anterior">‹</button><input id="month" type="month" required pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM" aria-label="Mes seleccionado"><button id="next" aria-label="Mes siguiente">›</button></div>
+ </div>
+ <p role="status" id="message"></p>
+ <div class="row" id="setup"><span>Configura tu tarifa para calcular el coste en casa.</span><button data-show="settings">Añadir tarifa</button></div>
+ <div class="metrics" id="metrics"></div>
+ <div class="panels">
+  <div>
+   <section>
+    <div class="row"><h2>Actividad</h2><div class="switch"><button id="energy" aria-pressed="true">kWh</button><button id="money" aria-pressed="false">€</button></div></div>
+    <div id="chart"></div><small id="detail" aria-live="polite"></small>
+   </section>
+   <section><h2>Dónde cargas</h2><div id="split"></div><div id="places"></div><div id="highlights"></div></section>
+  </div>
+  <section class="history" id="records"><h2>Historial del mes</h2><div id="history"></div></section>
+ </div>
+ <section><h2 id="year"></h2><div id="annual"></div><p id="all"></p></section>
+ <footer><small>Los registros se guardan en este navegador.</small><nav><button id="backup">Guardar copia</button><button id="restore">Importar copia</button><input type="file" id="json" accept=".json" hidden></nav></footer>
+</main>
+<dialog id="charge" aria-labelledby="title">
+ <div class="row"><h2 id="title">Nueva carga</h2><button class="close" aria-label="Cerrar">×</button></div>
+ <form id="session">
+  <div class="fields">
+   <label>Lugar<select name="place"><option>Casa</option><option>Fuera</option></select></label>
+   <label>Fecha y hora<input type="datetime-local" name="date" required></label>
+   <label>Odómetro (km)<input type="number" name="km" min="0" required></label>
+   <label>Tiempo (minutos)<input type="number" name="minutes" min="1" placeholder="Opcional"></label>
+   <label>Batería inicial (%)<input type="number" name="start" min="0" max="100" step="any" required></label>
+   <label>Batería final (%)<input type="number" name="end" min="0" max="100" step="any" required></label>
+  </div>
+  <output id="estimate" aria-live="polite"></output>
+  <label id="company">Operador<input name="provider" pattern=".*\S.*" maxlength="70"></label>
+  <div class="fields">
+   <label>kWh medidos<input name="measured" type="number" step="any" min="0.001" placeholder="Opcional en casa"></label>
+   <label>Precio final (€/kWh)<input name="rate" type="number" step="any" min="0" placeholder="Tarifa de casa"></label>
+  </div>
+  <details>
+   <summary>Leer una foto del cuadro o del recibo</summary>
+   <input type="file" id="photo" accept="image/*">
+   <img id="image" alt="Foto de referencia" hidden>
+   <button id="recognize" type="button" disabled>Extraer datos</button>
+   <small id="ocrStatus" role="status">La lectura se hace en tu navegador. Requiere internet para cargar el lector. La foto es temporal.</small>
+   <div id="suggestions"></div>
+  </details>
+  <p id="alert" role="alert"></p>
+  <div class="row"><button id="delete" type="button">Eliminar</button><button class="primary">Guardar carga</button></div>
+ </form>
+</dialog>
+<dialog id="settings">
+ <div class="row"><h2>Coche y tarifa</h2><button class="close" aria-label="Cerrar">×</button></div>
+ <form id="config">
+  <label>Configuración rápida (opcional)
+   <input type="text" id="preset" placeholder="Pega aquí los 8 valores de tu tarifa" autocomplete="off">
+  </label>
+  <small>Separa con punto y coma el precio base, impuesto eléctrico (%), IVA (%), kW punta y valle, precios diarios punta y valle, y compensación por kWh.</small>
+  <div class="fields">
+   <label>Batería de referencia (kWh)<input type="number" required name="capacity" max="500" min="1" step="any"></label>
+   <label>Pérdidas estimadas (%)<input type="number" required name="loss" min="0" max="95" step="any"></label>
+   <label>Precio base (€/kWh)<input type="number" required name="price" min="0" step="any"></label>
+   <label>Impuesto eléctrico (%)<input type="number" required name="tax" min="0" step="any"></label>
+   <label>IVA (%)<input type="number" required name="vat" min="0" step="any"></label>
+  </div>
+  <output id="tariff"></output>
+  <small>Si usas el precio final, deja los impuestos a cero. La batería de referencia es provisional. Los cambios se aplican a cargas nuevas. El término fijo de potencia se contabiliza aparte.</small>
+  <details><summary>Potencia contratada y excedentes</summary><div class="fields">
+   <label>kW punta<input type="number" min="0" name="peak" step="any" required></label>
+   <label>kW valle<input type="number" min="0" name="valley" step="any" required></label>
+   <label>Punta (€/kW día)<input type="number" min="0" name="peakRate" step="any" required></label>
+   <label>Valle (€/kW día)<input type="number" min="0" name="valleyRate" step="any" required></label>
+   <label>Excedentes (€/kWh)<input type="number" min="0" name="surplus" step="any" required></label>
+  </div><p id="fixed"></p></details>
+  <button class="primary">Guardar ajustes</button>
+ </form>
+</dialog>
+<dialog id="simulator">
+ <div class="row"><h2>Tiempo de carga</h2><button class="close" aria-label="Cerrar">×</button></div>
+ <div class="fields">
+  <label>Batería inicial (%)<input type="number" id="from" min="0" max="99" value="33"></label>
+  <label>Objetivo (%)<input type="number" id="to" min="1" max="100" value="80"></label>
+ </div>
+ <table><thead><tr><th>Potencia</th><th>Tiempo estimado</th></tr></thead><tbody id="times"></tbody></table>
+ <small id="basis"></small>
+</dialog>
+</body></html>

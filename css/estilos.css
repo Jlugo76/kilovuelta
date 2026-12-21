@@ -151,3 +151,14 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
   .fields {grid-template-columns:1fr}
   header nav .primary {flex-basis:100%}
 }
+
+#suggestions {display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#ocrStatus {margin-top:8px}
+#highlights small,.history summary div {overflow-wrap:anywhere}
+@media(max-width:370px){
+  #annual {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .metric strong {font-size:19px}
+}
+#setup {background:var(--mint);border-radius:16px;padding:13px 18px;margin-bottom:16px}
+#config {margin-top:18px}
+#config small {margin-top:8px}
