@@ -21,6 +21,25 @@ function tripsForMonth(sorted,month){
   }
   return trips.reverse()
 }
+// Las semanas van de lunes a domingo y se recortan en los límites del mes.
+function tripWeeks(sorted,month,today){
+  const [year,m]=month.split("-").map(Number)
+  const last=new Date(Date.UTC(year,m,0)).getUTCDate()
+  const offset=(new Date(Date.UTC(year,m-1,1)).getUTCDay()+6)%7
+  const weeks=[]
+  for(let day=1;day<=last;){
+    const end=Math.min(last,day===1?7-offset:day+6)
+    const start=month+"-"+String(day).padStart(2,"0")
+    const finish=month+"-"+String(end).padStart(2,"0")
+    weeks.push({start,finish,current:start<=today && today<=finish,trips:[]})
+    day=end+1
+  }
+  for(const trip of tripsForMonth(sorted,month)){
+    const index=Math.floor((Number(trip.to.date.slice(8,10))-1+offset)/7)
+    weeks[index].trips.push(trip)
+  }
+  return weeks
+}
 function homeRate(config){
   return config.price*(1+config.tax/100)*(1+config.vat/100)
 }

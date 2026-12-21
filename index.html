@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
-  <link rel="stylesheet" href="css/estilos.css?v=4">
-  <script src="js/calculos.js?v=4" defer></script>
+  <link rel="stylesheet" href="css/estilos.css?v=5">
+  <script src="js/calculos.js?v=5" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/app.js?v=4" defer></script>
+  <script src="js/app.js?v=5" defer></script>
 </head>
 <body>
 <header>
@@ -41,9 +41,13 @@
   <div><h2 id="tripsTitle">Km entre cargas</h2><small id="tripMonth"></small></div>
   <button type="button" class="close" aria-label="Cerrar resumen">×</button>
  </div>
+ <div class="tripPicker">
+  <button type="button" id="weekPrev" aria-label="Semana anterior">‹</button>
+  <select id="tripWeek" aria-label="Semana del mes"></select>
+  <button type="button" id="weekNext" aria-label="Semana siguiente">›</button>
+ </div>
  <div id="tripScroll">
-  <p id="tripSummary"></p>
-  <small id="tripHint"></small>
+  <p id="tripSummary" role="status"></p>
   <div id="tripList"></div>
  </div>
 </dialog>

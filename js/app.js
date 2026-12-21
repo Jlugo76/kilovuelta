@@ -183,7 +183,7 @@ function drawYear(rows){
 }
 function distanceTile(value){
   const button=action(undefined,()=>{
-    drawTrips()
+    drawTrips("")
     $("trips").showModal()
     $("tripScroll").scrollTop=0
   })
@@ -207,36 +207,69 @@ function tripEndpoint(row,first){
     element("small","Editar","tripEdit"))
   return button
 }
-function drawTrips(){
-  const trips=tripsForMonth(rowsByDate(state.rows),period)
-  const known=trips.filter(t=>t.distance!==null)
+function tripEnds(from,to){
+  const ends=element("div",undefined,"tripEnds")
+  const arrow=element("span","→")
+  arrow.setAttribute("aria-hidden","true")
+  ends.append(tripEndpoint(from,true),arrow,tripEndpoint(to,false))
+  return ends
+}
+function changeTripWeek(offset){
+  const picker=$("tripWeek")
+  if(offset) picker.selectedIndex+=offset
+  drawTrips(picker.value)
+  $("tripScroll").scrollTop=0
+}
+$("tripWeek").onchange=()=>changeTripWeek(0)
+$("weekPrev").onclick=()=>changeTripWeek(-1)
+$("weekNext").onclick=()=>changeTripWeek(1)
+function drawTrips(selected=$("tripWeek").value){
+  const weeks=tripWeeks(rowsByDate(state.rows),period,localTime().slice(0,10))
+  const week=weeks.find(w=>w.start===selected) || weeks.find(w=>w.current) ||
+    weeks.filter(w=>w.trips.length).at(-1) || weeks[0]
+  const monthDate=new Date(period+"-01T12:00")
+  $("tripMonth").textContent=monthDate.toLocaleDateString("es-ES",{month:"long",year:"numeric"})
+  const monthName=monthDate.toLocaleDateString("es-ES",{month:"short"})
+  const picker=$("tripWeek")
+  picker.replaceChildren()
+  for(const w of weeks){
+    const first=Number(w.start.slice(-2)),last=Number(w.finish.slice(-2))
+    const range=(first===last?String(first):first+"–"+last)+" "+monthName
+    const option=element("option",(w.current?"Actual · ":"")+range)
+    option.value=w.start
+    picker.append(option)
+  }
+  picker.value=week.start
+  $("weekPrev").disabled=week===weeks[0]
+  $("weekNext").disabled=week===weeks.at(-1)
+  const known=week.trips.filter(t=>t.distance!==null)
+  const missing=week.trips.filter(t=>t.distance===null)
   const total=known.reduce((sum,t)=>sum+t.distance,0)
   const list=$("tripList")
   list.replaceChildren()
-  $("tripMonth").textContent=new Date(period+"-01T12:00").toLocaleDateString("es-ES",{month:"long",year:"numeric"})
-  $("tripSummary").textContent=trips.length?
-    (known.length?fmt(total,0)+" km":"Distancia pendiente")+" · "+trips.length+(trips.length===1?" tramo":" tramos")+
-    (known.length && known.length<trips.length?" ("+(trips.length-known.length)+" sin km)":""):
-    "Sin tramos este mes"
-  $("tripHint").textContent=trips.length?
-    "Cada tramo cuenta en el mes de la segunda carga. La batería usada es la diferencia entre ambos niveles. Puedes editar cada carga para completar los datos.":
-    "Hace falta una carga en este mes y otra anterior. Anota el odómetro y los porcentajes de batería en ambas."
-  for(const {from,to,distance,used} of trips){
+  $("tripSummary").textContent=known.length?
+    fmt(total,0)+" km · "+known.length+(known.length===1?" tramo":" tramos"):""
+  for(const {from,to,distance,used} of known){
     const card=element("article",undefined,"tripCard")
     const result=element("div",undefined,"tripResult")
-    const km=distance===null?"— km":fmt(distance,0)+" km"
+    const km=fmt(distance,0)+" km"
     const battery=used===null?"— %":fmt(Math.abs(used),Math.abs(used-Math.round(used))<1e-8?0:2)+" %"
     for(const [label,value] of [["Recorridos",km],[used<0?"Aumento de batería":"Batería usada",battery]]){
       const metric=element("div")
       metric.append(element("small",label),element("strong",value))
       result.append(metric)
     }
-    const ends=element("div",undefined,"tripEnds")
-    const arrow=element("span","→")
-    arrow.setAttribute("aria-hidden","true")
-    ends.append(tripEndpoint(from,true),arrow,tripEndpoint(to,false))
-    card.append(result,ends)
+    card.append(result,tripEnds(from,to))
     list.append(card)
+  }
+  const empty="Sin datos de km suministrados"
+  if(missing.length){
+    const details=element("details",undefined,"tripMissing")
+    details.append(element("summary",empty))
+    for(const trip of missing) details.append(tripEnds(trip.from,trip.to))
+    list.append(details)
+  }else if(!known.length){
+    list.append(element("p",empty,"tripMissing"))
   }
 }
 function render(){
