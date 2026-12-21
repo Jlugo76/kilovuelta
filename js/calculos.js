@@ -5,7 +5,7 @@ function estimate(start,end,capacity,loss,measured,rate,minutes){
 function rowsByDate(rows){
  let previous
  return rows.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.km-b.km).map(r=>{
-  const delta=previous===undefined?null:r.km-previous
+  const delta=previous==null || r.km===null ? null : r.km-previous
   previous=r.km
   return {...r,delta}
  })
@@ -38,12 +38,17 @@ function validSession(row){
   if(!row || typeof row.id!=="string" || !row.id || !validConfig(row.config)) return false
   const {date,km,start,end,minutes,place,provider,measured,rate,energy,cents}=row
   return typeof date==="string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(date) &&
-    Number.isFinite(Date.parse(date)) && Number.isSafeInteger(km) && km>=0 &&
-    Number.isFinite(start) && Number.isFinite(end) && start>=0 && end<=100 && start<end &&
+    Number.isFinite(Date.parse(date)) && (km===null || (Number.isSafeInteger(km) && km>=0)) &&
+    (measured!==null || (start!==null && end!==null)) &&
+    [start,end].every(v=>v===null || (Number.isFinite(v) && v>=0 && v<=100)) &&
+    (start===null || end===null || start<end) &&
+    (row.station===undefined || (typeof row.station==="string" && row.station.length<=120)) &&
+    (row.paid==null || (Number.isFinite(row.paid) && row.paid>=0 && Math.round((row.paid+Number.EPSILON)*100)===cents)) &&
+    (!row.finish || (typeof row.finish==="string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(row.finish))) &&
     (minutes===null || (Number.isSafeInteger(minutes) && minutes>0)) &&
     (measured===null || (Number.isFinite(measured) && measured>0)) &&
     typeof provider==="string" && provider.length<=70 &&
-    (place==="Casa" || (place==="Fuera" && provider.trim() && measured!==null)) &&
+    (place==="Casa" || (place==="Fuera" && measured!==null)) &&
     Number.isFinite(rate) && rate>=0 && Number.isFinite(energy) && energy>0 &&
     Number.isSafeInteger(cents) && cents>=0
 }
@@ -60,5 +65,26 @@ function validState(data){
     if(!validSession(row) || ids.has(row.id)) return false
     ids.add(row.id)
   }
-  return rowsByDate(data.rows).every(r=>r.delta===null || r.delta>=0)
+  return rowsByDate(data.rows.filter(r=>r.km!==null)).every(r=>r.delta===null || r.delta>=0)
+}
+
+// Cada recibo contiene inicio local, centésimas de kWh, céntimos y minutos.
+// Los últimos campos son operador, estación, tarifa en céntimos y hora final.
+function parseReceipt(value,config){
+  if(value.split(",").length>8) throw Error("Demasiados campos en el recibo.")
+  const [stamp,units,amount,elapsed,company="",site="",price="",finish=""]=value.split(",")
+  if(!/^\d{12}$/.test(stamp) || ![units,amount,elapsed].every(v=>/^\d{1,8}$/.test(v)) ||
+     (price && !/^\d{1,6}$/.test(price)) || (finish && !/^([01]\d|2[0-3])[0-5]\d$/.test(finish))) throw Error("Formato de recibo no válido.")
+  const date=stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/,"$1-$2-$3T$4:$5")
+  const energy=Number(units)/100
+  const cents=Number(amount)
+  const decode=s=>decodeURIComponent(s.replaceAll("+"," ")).trim()
+  const row={
+    id:"ticket-"+stamp,date,place:"Fuera",km:null,start:null,end:null,
+    provider:decode(company),station:decode(site),minutes:Number(elapsed)||null,
+    measured:energy,energy,cents,rate:price?Number(price)/100:cents/100/energy,
+    paid:cents/100,calculatedRate:!price,finish:finish?finish.slice(0,2)+":"+finish.slice(2):"",config:{...config}
+  }
+  if(!validSession(row) || new Date(date+"Z").toISOString().slice(0,16)!==date) throw Error("Revisa los datos del recibo.")
+  return row
 }

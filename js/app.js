@@ -121,11 +121,11 @@ function drawBreakdown(rows,total){
     $("places").append(line)
   }
   $("highlights").replaceChildren()
-  for(const [key,title,format] of [["cents","Más cara",money],["minutes","Más larga",duration]]){
+  for(const [key,title,format] of [["cents","Más cara",money],["minutes",rows.some(r=>r.minutes===null)?"Más larga con tiempo conocido":"Más larga",duration]]){
     const best=rows.filter(r=>r[key]!=null).sort((a,b)=>b[key]-a[key])[0]
     const box=element("div")
     box.append(element("small",title),element("strong",best?format(best[key]):"—"))
-    if(best) box.append(element("small",shortDate(best)+" · "+(best.provider||best.place)))
+    if(best) box.append(element("small",shortDate(best)+" · "+(best.provider||best.station||best.place)))
     $("highlights").append(box)
   }
 }
@@ -143,10 +143,17 @@ function drawHistory(rows){
     const header=element("summary")
     const info=element("div")
     const amount=element("div")
-    info.append(element("b",row.provider||"En casa"),element("small",shortDate(row)+" · "+row.date.slice(11)+" · "+fmt(row.km,0)+" km"))
+    const title=row.provider||row.station||(row.place==="Casa"?"En casa":"Fuera")
+    const when=shortDate(row)+" · "+row.date.slice(11)+(row.finish?" – "+row.finish:"")
+    info.append(element("b",title),element("small",when+(row.km===null?"":" · "+fmt(row.km,0)+" km")))
     amount.append(element("b",money(row.cents)),element("small",(row.measured===null?"≈ ":"")+fmt(row.energy)+" kWh"))
     header.append(info,amount)
-    const facts=[row.start+" % → "+row.end+" %",fmt(row.rate,5)+" €/kWh"]
+    const facts=[]
+    if(row.station && row.provider) facts.push(row.station)
+    if(row.start!==null && row.end!==null) facts.push(row.start+" % → "+row.end+" %")
+    else if(row.start!==null) facts.push("Inicio "+row.start+" %")
+    else if(row.end!==null) facts.push("Final "+row.end+" %")
+    facts.push((row.calculatedRate?"Precio medio ":"")+fmt(row.rate,row.calculatedRate?4:5)+" €/kWh")
     if(row.minutes) facts.push(duration(row.minutes),fmt(row.energy*60/row.minutes,1)+" kW de media")
     if(row.delta!==null) facts.push(fmt(row.delta,0)+" km desde la carga anterior")
     facts.push(row.measured===null?"Energía estimada":"Energía medida")
@@ -184,7 +191,7 @@ function render(){
   const total=aggregate(month)
   $("metrics").replaceChildren(
     summaryTile("Gasto mensual",money(total.cents)),
-    summaryTile("Energía",fmt(total.energy,1)+" kWh"),
+    summaryTile("Energía",fmt(total.energy)+" kWh"),
     summaryTile("Sesiones",month.length),
     summaryTile("Km entre cargas",month.some(r=>r.delta!==null)?fmt(total.distance,0):"—")
   )
@@ -217,8 +224,8 @@ function openCharge(row){
   field("date").max=now
   field("date").value=now
   if(row){
-    for(const key of ["date","km","minutes","start","end","provider","place","measured","rate"]){
-      field(key).value=row[key]??""
+    for(const key of ["date","km","minutes","start","end","provider","station","paid","place","measured","rate"]){
+      field(key).value=key==="rate" && row.calculatedRate?"":row[key]??""
     }
   }
   form.querySelector("details").open=false
@@ -226,29 +233,39 @@ function openCharge(row){
   $("charge").showModal()
 }
 function draft(){
-  const get=key=>field(key).valueAsNumber
+  const number=key=>field(key).value===""?null:field(key).valueAsNumber
   const place=field("place").value
   const outside=place==="Fuera"
   const provider=outside?field("provider").value.trim():""
-  const measured=field("measured").value===""?null:get("measured")
-  const minutes=field("minutes").value===""?null:get("minutes")
-  const rate=field("rate").value===""&&!outside && sessionConfig.price!==null?homeRate(sessionConfig):get("rate")
-  const start=get("start"),end=get("end")
+  const station=outside?field("station").value.trim():""
+  const measured=number("measured"),minutes=number("minutes")
+  const paid=outside?number("paid"):null
+  const calculatedRate=paid!==null && number("rate")===null && measured>0
+  const rate=calculatedRate?paid/measured:number("rate")??(!outside && sessionConfig.price!==null?homeRate(sessionConfig):NaN)
+  const start=number("start"),end=number("end")
   const {capacity,loss}=sessionConfig
-  const {energy,cents}=estimate(start,end,capacity,loss,measured,rate,minutes)
-  return {id:editing,date:field("date").value,km:get("km"),start,end,minutes,place,provider,measured,rate,energy,cents,config:sessionConfig}
+  const result=estimate(start??NaN,end??NaN,capacity,loss,measured,rate,minutes)
+  const cents=paid!==null?Math.round((paid+Number.EPSILON)*100):result.cents
+  const date=field("date").value
+  const original=editing?state.rows.find(r=>r.id===editing):null
+  const finish=original?.date===date && original.minutes===minutes?original.finish||"":""
+  return {id:editing,date,km:number("km"),start,end,minutes,place,provider,station,measured,rate,
+    energy:result.energy,cents,paid,calculatedRate,finish,config:sessionConfig}
 }
 function updateEstimate(){
   const row=draft()
   const outside=row.place==="Fuera"
   $("company").hidden=!outside
-  field("provider").disabled=!outside
-  for(const key of ["provider","rate","measured"]) field(key).required=outside
-  field("rate").required=outside || sessionConfig.price===null
-  field("rate").placeholder=field("rate").required?"Obligatorio":fmt(homeRate(sessionConfig),6)
+  for(const key of ["provider","station","paid"]) field(key).disabled=!outside
+  field("measured").required=outside
+  field("start").required=field("end").required=row.measured===null
+  field("rate").required=outside?row.paid===null:sessionConfig.price===null
+  field("rate").placeholder=field("rate").required?"Obligatorio":outside?
+    (row.calculatedRate?fmt(row.rate,5):"Automático"):fmt(homeRate(sessionConfig),6)
   field("measured").placeholder=outside?"Según el recibo":"Opcional en casa"
-  field("end").setCustomValidity(row.end<=row.start?"El porcentaje final debe ser mayor que el inicial.":"")
-  const ready=row.energy>0 && (!outside||row.measured!==null) && !(row.end<=row.start)
+  const invalid=row.start!==null && row.end!==null && row.end<=row.start
+  field("end").setCustomValidity(invalid?"El porcentaje final debe ser mayor que el inicial.":"")
+  const ready=row.energy>0 && (!outside||row.measured!==null) && !invalid
   const amount=Number.isFinite(row.cents)?money(row.cents):"Añade el precio"
   $("estimate").textContent=ready?fmt(row.energy)+" kWh "+(row.measured===null?"estimados":"medidos")+" · "+amount:""
 }
@@ -428,7 +445,41 @@ function importBills(){
   }catch(error){showMessage(error.message)}
 }
 
-reload()
+function importCharges(){
+  if(!location.hash.startsWith("#cargas=")) return
+  const clean=()=>history.replaceState(null,"",location.pathname+location.search)
+  try{
+    const parts=location.hash.slice(8).split("_")
+    if(parts.length>100) throw Error("El enlace contiene demasiadas cargas.")
+    const batch=parts.map(value=>parseReceipt(value,state.config))
+    const fresh=[]
+    for(const row of batch){
+      const matches=r=>r.id===row.id || (r.place==="Fuera" && r.date===row.date)
+      if(!state.rows.some(matches) && !fresh.some(matches)) fresh.push(row)
+    }
+    const total=aggregate(fresh)
+    const summary=fresh.length+" "+(fresh.length===1?"recarga":"recargas")+" · "+fmt(total.energy)+" kWh · "+money(total.cents)
+    const skipped=batch.length-fresh.length
+    const note=skipped?" Ya registradas en este navegador o repetidas en el enlace: "+skipped+".":""
+    if(fresh.length){
+      if(!confirm("¿Añadir al historial de este navegador?\n"+summary+"\nSe conservarán los registros anteriores."+note)){
+        clean()
+        return
+      }
+      persist({...state,rows:[...state.rows,...fresh]})
+    }
+    clean()
+    selectPeriod(rowsByDate(batch).at(-1).date.slice(0,7))
+    showMessage(fresh.length?"Importación completada · "+summary+note:"Estas recargas ya están guardadas en este navegador.")
+  }catch(error){
+    showMessage(error instanceof URIError?"El enlace de recargas está incompleto.":error.message)
+  }
+}
+function importLink(){
+  importBills()
+  importCharges()
+}
+const loaded=reload()
 render()
-importBills()
-window.addEventListener("hashchange",importBills)
+if(loaded) importLink()
+window.addEventListener("hashchange",importLink)

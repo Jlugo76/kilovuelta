@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
   <link rel="stylesheet" href="css/estilos.css">
-  <script src="js/calculos.js" defer></script>
+  <script src="js/calculos.js?v=3" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/app.js" defer></script>
+  <script src="js/app.js?v=3" defer></script>
 </head>
 <body>
 <header>
@@ -42,13 +42,18 @@
   <div class="fields">
    <label>Lugar<select name="place"><option>Casa</option><option>Fuera</option></select></label>
    <label>Fecha y hora<input type="datetime-local" name="date" required></label>
-   <label>Odómetro (km)<input type="number" name="km" min="0" required></label>
+   <label>Odómetro (km)<input type="number" name="km" min="0" placeholder="Opcional"></label>
    <label>Tiempo (minutos)<input type="number" name="minutes" min="1" placeholder="Opcional"></label>
    <label>Batería inicial (%)<input type="number" name="start" min="0" max="100" step="any" required></label>
    <label>Batería final (%)<input type="number" name="end" min="0" max="100" step="any" required></label>
   </div>
   <output id="estimate" aria-live="polite"></output>
-  <label id="company">Operador<input name="provider" pattern=".*\S.*" maxlength="70"></label>
+  <div id="company" class="fields">
+   <label>Operador<input name="provider" maxlength="70" placeholder="Opcional"></label>
+   <label>Estación<input name="station" maxlength="120" placeholder="Opcional"></label>
+   <label>Total del recibo (€)<input name="paid" type="number" step="0.01" min="0" placeholder="Opcional"></label>
+   <small>El total del recibo tiene prioridad. Si conoces los kWh, puedes dejar la batería en blanco.</small>
+  </div>
   <div class="fields">
    <label>kWh medidos<input name="measured" type="number" step="any" min="0.001" placeholder="Opcional en casa"></label>
    <label>Precio final (€/kWh)<input name="rate" type="number" step="any" min="0" placeholder="Tarifa de casa"></label>
