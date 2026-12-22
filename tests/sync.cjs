@@ -3,7 +3,7 @@ const fs=require("node:fs")
 const path=require("node:path")
 const assert=require("node:assert/strict")
 const source=["calculos.js","sync.js"].map(file=>fs.readFileSync(path.join(__dirname,"../js",file),"utf8")).join("\n")
-const {mergeHistory,reconcileHistory}=new Function(source+"\nreturn {mergeHistory,reconcileHistory}")()
+const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession}")()
 
 // Datos sintéticos.
 const defaults={capacity:60,loss:0,price:null,tax:0,vat:0,peak:0,valley:0,peakRate:0,valleyRate:0,surplus:0}
@@ -27,6 +27,17 @@ assert.throws(()=>merge(null,data(a),data({...b,km:1})),/kilometraje/)
 assert.throws(()=>merge(null,data(),{version:0}),/válido/)
 const bill={month:"2020-05",total:30,config:fromCloud.config}
 assert.deepEqual(merge(null,{...data(),bills:[bill]},{...data(),bills:[bill]}).bills,[bill])
+const ongoing={...b,pending:true,end:null,rate:null,measured:null,cents:null,energy:null,minutes:null}
+assert.equal(validSession(ongoing),true)
+assert.equal(validSession({...ongoing,place:"Casa"}),true)
+assert.equal(validSession({...ongoing,end:50}),false)
+assert.equal(validSession({...ongoing,pending:false}),false)
+assert.equal(validSession({...b,end:null,start:null}),true)
+assert.deepEqual(aggregate(rowsByDate([a,ongoing])),{cents:1500,energy:30,distance:10})
+const active=data(a,ongoing)
+assert.deepEqual(merge(null,data(),active),active)
+assert.deepEqual(merge(active,active,data(a,b)),data(a,b))
+assert.deepEqual(merge(active,data(a,b),active),data(a,b))
 async function test(){
   let current=null,writes=0
   const read=async()=>current

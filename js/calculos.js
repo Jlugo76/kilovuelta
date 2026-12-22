@@ -50,8 +50,10 @@ function duration(minutes){
 }
 function aggregate(rows){
   return rows.reduce((result,row)=>{
-    result.cents+=row.cents
-    result.energy+=row.energy
+    if(!row.pending){
+      result.cents+=row.cents
+      result.energy+=row.energy
+    }
     result.distance+=row.delta??0
     return result
   },{cents:0,energy:0,distance:0})
@@ -67,20 +69,24 @@ function validConfig(config){
 function validSession(row){
   if(!row || typeof row.id!=="string" || !row.id || !validConfig(row.config)) return false
   const {date,km,start,end,minutes,place,provider,measured,rate,energy,cents}=row
+  if(row.pending!==undefined && typeof row.pending!=="boolean") return false
+  if(row.pending){
+    if(end!==null || energy!==null || cents!==null || row.finish) return false
+    if(rate!==null && (!Number.isFinite(rate) || rate<0)) return false
+  }else if(!((measured!==null || (start!==null && end!==null)) &&
+    (place==="Casa" || measured!==null) && Number.isFinite(rate) && rate>=0 &&
+    Number.isFinite(energy) && energy>0 && Number.isSafeInteger(cents) && cents>=0)) return false
   return typeof date==="string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(date) &&
     Number.isFinite(Date.parse(date)) && (km===null || (Number.isSafeInteger(km) && km>=0)) &&
-    (measured!==null || (start!==null && end!==null)) &&
     [start,end].every(v=>v===null || (Number.isFinite(v) && v>=0 && v<=100)) &&
     (start===null || end===null || start<end) &&
     (row.station===undefined || (typeof row.station==="string" && row.station.length<=120)) &&
-    (row.paid==null || (Number.isFinite(row.paid) && row.paid>=0 && Math.round((row.paid+Number.EPSILON)*100)===cents)) &&
+    (row.paid==null || (Number.isFinite(row.paid) && row.paid>=0 && (row.pending || Math.round((row.paid+Number.EPSILON)*100)===cents))) &&
     (!row.finish || (typeof row.finish==="string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(row.finish))) &&
     (minutes===null || (Number.isSafeInteger(minutes) && minutes>0)) &&
     (measured===null || (Number.isFinite(measured) && measured>0)) &&
     typeof provider==="string" && provider.length<=70 &&
-    (place==="Casa" || (place==="Fuera" && measured!==null)) &&
-    Number.isFinite(rate) && rate>=0 && Number.isFinite(energy) && energy>0 &&
-    Number.isSafeInteger(cents) && cents>=0
+    (place==="Casa" || place==="Fuera")
 }
 
 function validState(data){

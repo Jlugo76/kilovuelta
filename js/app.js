@@ -144,11 +144,31 @@ function drawBreakdown(rows,total){
 function shortDate(row){
   return new Date(row.date).toLocaleDateString("es-ES",{day:"numeric",month:"short"})
 }
-function drawHistory(rows){
+function drawActive(rows){
+  const active=$("activeCharges")
+  active.replaceChildren()
+  for(const row of rows.slice().reverse()){
+    const item=element("article",undefined,"activeCharge")
+    const icon=element("span",undefined,"batteryIcon")
+    icon.setAttribute("aria-hidden","true")
+    const info=element("div")
+    const place=row.provider||row.station||(row.place==="Casa"?"En casa":"Fuera")
+    const details=[shortDate(row)+" · "+row.date.slice(11)]
+    if(row.start!==null) details.push("Inicio "+row.start+" %")
+    if(row.km!==null) details.push(fmt(row.km,0)+" km")
+    info.append(element("b","En curso · "+place),element("small",details.join(" · ")))
+    const finish=action("Finalizar",()=>openCharge(row))
+    finish.setAttribute("aria-label","Finalizar carga del "+details[0])
+    item.append(icon,info,finish)
+    active.append(item)
+  }
+}
+function drawHistory(rows,hasPending){
   const list=$("history")
   list.replaceChildren()
   if(!rows.length){
-    list.append(element("p","No hay registros en el mes seleccionado."),action("Registrar carga",()=>openCharge()))
+    if(hasPending) list.append(element("p","Aún no hay cargas finalizadas este mes."))
+    else list.append(element("p","No hay registros en el mes seleccionado."),action("Registrar carga",()=>openCharge()))
   }
   for(const row of [...rows].reverse()){
     const entry=element("details")
@@ -291,17 +311,21 @@ function render(){
   $("setup").hidden=state.config.price!==null
   const rows=rowsByDate(state.rows)
   const month=rows.filter(r=>r.date.startsWith(period))
+  const completed=month.filter(r=>!r.pending)
+  const current=localTime().slice(0,7)
+  const active=rows.filter(r=>r.pending && (period===current || r.date.startsWith(period)))
+  drawActive(active)
   const total=aggregate(month)
   $("metrics").replaceChildren(
     summaryTile("Gasto mensual",money(total.cents)),
     summaryTile("Energía",fmt(total.energy)+" kWh"),
-    summaryTile("Sesiones",month.length),
+    summaryTile("Sesiones",completed.length),
     distanceTile(month.some(r=>r.delta!==null)?fmt(total.distance,0):"—")
   )
-  drawChart(month)
-  drawBreakdown(month,total)
-  drawHistory(month)
-  drawYear(rows)
+  drawChart(completed)
+  drawBreakdown(completed,total)
+  drawHistory(completed,active.length>0)
+  drawYear(rows.filter(r=>!r.pending))
   if($("trips").open) drawTrips()
 }
 $("prev").onclick=()=>moveMonth(-1)
@@ -321,7 +345,11 @@ function openCharge(row){
   $("charge").scrollTop=0
   editing=row?.id??null
   sessionConfig={...(row?.config??state.config)}
-  $("title").textContent=row?"Editar carga":"Nueva carga"
+  if(row?.pending && sessionConfig.price===null && state.config.price!==null){
+    for(const key of billKeys) sessionConfig[key]=state.config[key]
+  }
+  $("title").textContent=row?.pending?"Carga en curso":row?"Editar carga":"Nueva carga"
+  $("saveCharge").textContent=row?.pending?"Finalizar carga":"Guardar carga"
   $("delete").hidden=!row
   $("alert").textContent=""
   const now=localTime()
@@ -335,6 +363,7 @@ function openCharge(row){
   form.querySelector("details").open=false
   updateEstimate()
   $("charge").showModal()
+  if(row?.pending) field("end").focus()
 }
 function draft(){
   const number=key=>field(key).value===""?null:field(key).valueAsNumber
@@ -361,11 +390,18 @@ function updateEstimate(){
   const outside=row.place==="Fuera"
   $("company").hidden=!outside
   for(const key of ["provider","station","paid"]) field(key).disabled=!outside
-  field("measured").required=outside
-  field("start").required=field("end").required=row.measured===null
-  field("rate").required=outside?row.paid===null:sessionConfig.price===null
+  const canFinish=row.end!==null || row.measured!==null
+  const canPend=row.end===null && (row.measured===null || !editing || state.rows.some(r=>r.id===editing && r.pending))
+  $("saveCharge").hidden=!canFinish
+  $("savePending").hidden=!canPend
+  $("pendingHelp").hidden=!canPend
+  field("measured").required=canFinish && outside
+  field("start").required=canFinish && row.measured===null
+  field("end").required=false
+  field("rate").required=canFinish && (outside?row.paid===null:sessionConfig.price===null)
   field("rate").placeholder=field("rate").required?"Obligatorio":outside?
-    (row.calculatedRate?fmt(row.rate,5):"Automático"):fmt(homeRate(sessionConfig),6)
+    (row.calculatedRate?fmt(row.rate,5):row.paid===null?"Al terminar":"Automático"):
+    sessionConfig.price===null?"Al terminar":fmt(homeRate(sessionConfig),6)
   field("measured").placeholder=outside?"Según el recibo":"Opcional en casa"
   const invalid=row.start!==null && row.end!==null && row.end<=row.start
   field("end").setCustomValidity(invalid?"El porcentaje final debe ser mayor que el inicial.":"")
@@ -384,6 +420,18 @@ $("new").onclick=()=>openCharge()
 form.onsubmit=event=>{
   event.preventDefault()
   const row=draft()
+  // Un recibo medido puede estar completo aunque no indique los porcentajes.
+  const pending=event.submitter===$("savePending") || (row.end===null && row.measured===null)
+  if(pending){
+    if(row.end!==null) return
+    // Se aplazan solo los datos de cierre. Se validan los valores ya escritos.
+    const fields=["start","end","rate","measured"].map(field)
+    for(const input of fields) input.required=false
+    const valid=form.reportValidity()
+    updateEstimate()
+    if(!valid) return
+    Object.assign(row,{pending:true,energy:null,cents:null,finish:"",rate:Number.isFinite(row.rate)?row.rate:null})
+  }
   row.id=editing??(crypto.randomUUID?.()??Date.now()+"-"+Math.random())
   const rows=state.rows.filter(r=>r.id!==editing)
   if(rows.some(r=>r.date===row.date && r.km===row.km)){
@@ -394,6 +442,7 @@ form.onsubmit=event=>{
     persist({...state,rows:[...rows,row]})
     $("charge").close()
     selectPeriod($("trips").open?period:row.date.slice(0,7))
+    if(pending && !$("trips").open) $("activeCharges").scrollIntoView({block:"nearest"})
   }catch(error){$("alert").textContent=error.message}
 }
 $("delete").onclick=()=>{

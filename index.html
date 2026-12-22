@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
-  <link rel="stylesheet" href="css/estilos.css?v=6">
-  <script src="js/calculos.js?v=6" defer></script>
+  <link rel="stylesheet" href="css/estilos.css?v=7">
+  <script src="js/calculos.js?v=7" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/sync.js?v=6" defer></script>
-  <script src="js/app.js?v=6" defer></script>
-  <script src="js/nube.js?v=6" defer></script>
+  <script src="js/sync.js?v=7" defer></script>
+  <script src="js/app.js?v=7" defer></script>
+  <script src="js/nube.js?v=7" defer></script>
 </head>
 <body>
 <header>
@@ -25,6 +25,7 @@
  </div>
  <p role="status" id="message"></p>
  <div class="row" id="setup"><span>Configura tu tarifa para calcular el coste en casa.</span><button data-show="settings">Añadir tarifa</button></div>
+ <div id="activeCharges" aria-live="polite"></div>
  <div class="metrics" id="metrics"></div>
  <div class="panels">
   <div>
@@ -79,7 +80,7 @@
    <label>Odómetro (km)<input type="number" name="km" min="0" placeholder="Opcional"></label>
    <label>Tiempo (minutos)<input type="number" name="minutes" min="1" placeholder="Opcional"></label>
    <label>Batería inicial (%)<input type="number" name="start" min="0" max="100" step="any" required></label>
-   <label>Batería final (%)<input type="number" name="end" min="0" max="100" step="any" required></label>
+   <label>Batería final (%)<input type="number" name="end" min="0" max="100" step="any" placeholder="Al terminar"></label>
   </div>
   <output id="estimate" aria-live="polite"></output>
   <div id="company" class="fields">
@@ -101,7 +102,12 @@
    <div id="suggestions"></div>
   </details>
   <p id="alert" role="alert"></p>
-  <div class="row"><button id="delete" type="button">Eliminar</button><button class="primary">Guardar carga</button></div>
+  <small id="pendingHelp">Pulsa «En curso» para guardar ahora y añadir el porcentaje final después.</small>
+  <div class="row saveActions">
+   <button id="delete" type="button">Eliminar</button>
+   <button class="primary" type="submit" id="saveCharge">Guardar carga</button>
+   <button type="submit" id="savePending" formnovalidate><span class="batteryIcon" aria-hidden="true"></span>En curso</button>
+  </div>
  </form>
 </dialog>
 <dialog id="settings">

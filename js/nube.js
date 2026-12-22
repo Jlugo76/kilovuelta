@@ -12,7 +12,8 @@ function note(label,message="",warn=false){
   $("accountButton").dataset.tone=$("cloudNote").dataset.tone=warn?"warn":""
   $("cloudNote").textContent=message
   $("saveMode").textContent=account?"Mi cuenta · "+label:"Los registros se guardan en este navegador."
-  $("syncSummary").textContent=state.rows.length+" cargas · "+money(aggregate(state.rows).cents)+" · "+(state.bills?.length||0)+" facturas"
+  const openCount=state.rows.filter(r=>r.pending).length
+  $("syncSummary").textContent=(state.rows.length-openCount)+" cargas"+(openCount?" · "+openCount+" en curso":"")+" · "+money(aggregate(state.rows).cents)+" · "+(state.bills?.length||0)+" facturas"
 }
 function localData(){
   const raw=localStorage.getItem(guestKey)
@@ -52,7 +53,7 @@ function schedule(){
 afterSave=schedule
 function describe(value){
   if(!value) return "eliminado"
-  if(value.date) return [value.date.replace("T"," "),money(value.cents),value.km==null?"sin km":value.km+" km", (value.start??"—")+" % → "+(value.end??"—")+" %",value.provider].join(" · ")
+  if(value.date) return [value.date.replace("T"," "),value.pending?"En curso":money(value.cents),value.km==null?"sin km":value.km+" km", (value.start??"—")+" % → "+(value.end??"—")+" %",value.provider].join(" · ")
   if(value.month) return value.month+" · "+fmt(value.total)+" €"
   return fmt(value.capacity,1)+" kWh · "+(value.price==null?"sin tarifa":fmt(homeRate(value),6)+" €/kWh")
 }

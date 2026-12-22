@@ -225,3 +225,68 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
   #accountButton {max-width:45%;padding:6px 8px;font-size:13px}
   .brand {font-size:21px}
 }
+
+/* Carga abierta. La animación indica actividad, no mide el nivel del coche. */
+.activeCharge,#savePending {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  color:#943746;
+  background:#fff3f2;
+  border:1px solid #f5d6d5;
+}
+.activeCharge {
+  padding:15px 19px;
+  border-radius:18px;
+  margin-bottom:15px;
+  box-shadow:0 6px 20px -14px #9a31423d;
+}
+.activeCharge>div {flex:1;min-width:0;overflow-wrap:anywhere}
+.activeCharge small {color:#79565a;margin-top:2px}
+.activeCharge button {color:#933946;background:#fff;border-color:#efc9ca}
+.activeCharge button:hover,#savePending:hover {background:#ffe5e3;border-color:#e899a2}
+#savePending {flex:1;justify-content:center;gap:11px}
+#pendingHelp {margin:14px 0 0;color:#81454e}
+.saveActions {margin-top:16px;gap:9px}
+.saveActions button {white-space:nowrap}
+.batteryIcon {
+  --cell:32px;
+  display:inline-block;
+  position:relative;
+  flex:none;
+  width:var(--cell);
+  height:calc(var(--cell)*.58);
+  border:2px solid currentColor;
+  border-radius:5px;
+  margin-right:4px;
+  color:#bd4357;
+}
+.batteryIcon::before,.batteryIcon::after {content:"";position:absolute}
+.batteryIcon::after {
+  width:3px;height:48%;top:26%;right:-6px;
+  background:currentColor;border-radius:0 2px 2px 0;
+}
+.batteryIcon::before {
+  inset:2px;
+  border-radius:2px;
+  background:linear-gradient(90deg,#d85865,#ef888b);
+  transform-origin:left center;
+  animation:chargeFill 2.4s ease-in-out infinite;
+}
+#savePending .batteryIcon {--cell:24px;border-radius:4px}
+@keyframes chargeFill {
+  0%,8% {transform:scaleX(.14);opacity:.85}
+  74%,88% {transform:scaleX(1);opacity:1}
+  100% {transform:scaleX(1);opacity:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .batteryIcon::before {animation:none;transform:scaleX(.72)}
+}
+@media(max-width:520px){
+  .activeCharge {padding:12px;gap:10px;border-radius:15px}
+  .activeCharge button {font-size:14px;padding:8px 11px}
+  .activeCharge b {font-size:15px}
+  .activeCharge small {font-size:13px}
+  .activeCharge .batteryIcon {--cell:27px}
+  .saveActions button {font-size:14px;padding:9px 12px}
+}
