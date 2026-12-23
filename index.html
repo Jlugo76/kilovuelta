@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
-  <link rel="stylesheet" href="css/estilos.css?v=9">
-  <script src="js/calculos.js?v=9" defer></script>
+  <link rel="stylesheet" href="css/estilos.css?v=10">
+  <script src="js/calculos.js?v=10" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/sync.js?v=9" defer></script>
-  <script src="js/app.js?v=9" defer></script>
-  <script src="js/nube.js?v=9" defer></script>
+  <script src="js/sync.js?v=10" defer></script>
+  <script src="js/app.js?v=10" defer></script>
+  <script src="js/nube.js?v=10" defer></script>
 </head>
 <body>
 <header>
@@ -101,6 +101,19 @@
   <p id="tripSummary" role="status"></p>
   <div id="tripList"></div>
  </div>
+</dialog>
+<dialog id="editStart" aria-labelledby="editStartTitle">
+ <div class="row"><h2 id="editStartTitle">Inicio de la carga</h2><button class="close" type="button" aria-label="Cerrar">×</button></div>
+ <form id="startForm">
+  <div class="fields">
+   <label>Fecha de inicio<input type="date" id="startDay" required></label>
+   <label>Hora de inicio<input type="time" id="startTime" required></label>
+  </div>
+  <output id="startPreview" aria-live="polite"></output>
+  <small id="startNote"></small>
+  <p id="startError" role="alert"></p>
+  <button class="primary" type="submit">Guardar inicio</button>
+ </form>
 </dialog>
 <dialog id="meter" aria-labelledby="meterTitle">
  <div class="row"><h2 id="meterTitle">Contador de carga</h2><button class="close" type="button" aria-label="Cerrar">×</button></div>

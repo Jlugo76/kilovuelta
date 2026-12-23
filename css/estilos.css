@@ -371,3 +371,21 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
 .activeCharge.isPaused .evArt *, .activeCharge.isPaused .chargeStatus b:before {animation-play-state:paused}
 .activeCharge.isPaused .chargeStatus b {color:#625747;background:#f3e8d8}
 .activeCharge.isPaused .chargeStatus b:before {background:#886a45;box-shadow:none}
+
+#editStart {width:min(440px,94vw)}
+#startForm button {width:100%;margin-top:16px}
+#startError {color:#963922;margin-top:12px}
+#startForm .fields {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+#startForm label {min-width:0}
+#startForm input {padding:9px 7px}
+.chargeInfo .editStartButton {
+ display:block;text-align:left;font-size:14px;color:#8f364a;
+ padding:6px 9px;margin:2px 0 4px -4px;min-height:36px;border-radius:10px;
+ background:#fff9;border:1px solid #edcdca;line-height:1.35;
+}
+.editStartButton::after {content:"✎";font-size:17px;margin-left:7px;line-height:1}
+.chargeInfo .editStartButton:hover {background:#fff;border-color:#bc6374}
+@media(max-width:480px){
+ .chargeInfo .editStartButton {font-size:13px;padding:7px 5px}
+ #startForm .fields {grid-template-columns:1fr}
+}

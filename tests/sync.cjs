@@ -3,7 +3,7 @@ const fs=require("node:fs")
 const path=require("node:path")
 const assert=require("node:assert/strict")
 const source=["calculos.js","sync.js"].map(file=>fs.readFileSync(path.join(__dirname,"../js",file),"utf8")).join("\n")
-const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost,changePower}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost,changePower}")()
+const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost,changePower,reviseStart}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost,changePower,reviseStart}")()
 
 // Datos sintéticos.
 const defaults={capacity:60,loss:0,price:null,tax:0,vat:0,peak:0,valley:0,peakRate:0,valleyRate:0,surplus:0}
@@ -64,6 +64,23 @@ const active=data(a,ongoing)
 assert.deepEqual(merge(null,data(),active),active)
 assert.deepEqual(merge(active,active,data(a,b)),data(a,b))
 assert.deepEqual(merge(active,data(a,b),active),data(a,b))
+const later=reviseStart(resumed,"2020-05-02T00:30",startTime+4*hour)
+assert.equal(later.pending,true)
+assert.equal(later.id,resumed.id)
+assert.equal(validSession(later),true)
+approx(liveCost(later,defaults,startTime+4*hour).kwh,5.2)
+const before=reviseStart(resumed,"2020-05-01T23:00",startTime+4*hour)
+approx(liveCost(before,defaults,startTime+4*hour).kwh,10.6)
+const delayed=reviseStart(resumed,"2020-05-02T03:30",startTime+4*hour)
+approx(liveCost(delayed,defaults,startTime+4*hour).kwh,.7)
+assert.equal(liveCost(delayed,defaults,startTime+4*hour).elapsed,1800)
+const old={...slow,meter:{...slow.meter,segments:undefined}}
+const adjusted=reviseStart(old,"2020-05-02T00:30",startTime+2*hour)
+approx(liveCost(adjusted,defaults,startTime+2*hour).kwh,3.8)
+assert.throws(()=>reviseStart(old,"2020-05-02T03:00",startTime+hour),/hora actual/)
+assert.throws(()=>reviseStart(reading,"2020-05-02T01:15",startTime+2*hour),/lectura/)
+assert.equal(reviseStart(reading,"2020-05-02T00:05",startTime+2*hour).meter.kwh,3)
+assert.deepEqual(merge(data(resumed),data(later),data(resumed)),data(later))
 async function test(){
   let current=null,writes=0
   const read=async()=>current

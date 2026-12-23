@@ -134,6 +134,11 @@ function validMeter(m){
   if(!m || !Number.isSafeInteger(m.origin) || !Number.isFinite(new Date(m.origin).getTime())) return false
   if(m.kw!==null && (!Number.isFinite(m.kw) || m.kw<0 || m.kw>1000)) return false
   if(m.accumulated!==undefined && typeof m.accumulated!=="boolean") return false
+  if(m.measuredAt!==undefined && (!Number.isSafeInteger(m.measuredAt) || m.at===null ||
+    m.measuredAt<m.origin || m.measuredAt>m.at)) return false
+  if(m.segments!==undefined && (!Array.isArray(m.segments) || m.at===null ||
+    !m.segments.every((s,i)=>s && Number.isSafeInteger(s.until) && s.until>=(i?m.segments[i-1].until:m.origin)
+      && s.until<=m.at && Number.isFinite(s.kw) && s.kw>=0 && s.kw<=1000))) return false
   if(m.kwh===null) return m.at===null
   return Number.isFinite(m.kwh) && m.kwh>=0 && Number.isSafeInteger(m.at) && m.at>=m.origin &&
     Number.isFinite(new Date(m.at).getTime())
@@ -161,5 +166,43 @@ function changePower(row,kw,reading,now){
   if(reading!==null) return {origin:before.origin,kw,kwh:reading,at:now,accumulated:false}
   if(kw===before.kw || (before.kw===null && before.kwh===null)) return {...before,kw}
   const live=liveCost(row,row.config,now)
-  return {origin:before.origin,kw,kwh:live.kwh,at:now,accumulated:!live.fixed || !!before.accumulated}
+  const next={origin:before.origin,kw,kwh:live.kwh,at:now,accumulated:!live.fixed || !!before.accumulated}
+  if(before.measuredAt || (before.at!==null && !before.accumulated) || row.measured!==null){
+    next.measuredAt=before.measuredAt??before.at??now
+  }else if(before.at===null || before.segments){
+    next.segments=[...(before.segments??[]),{until:now,kw:before.kw}]
+  }
+  return next
+}
+
+// Una lectura real ya incluye toda la energía anterior a su hora.
+function reviseStart(row,date,now){
+  if(date===row.date) return row
+  const origin=Date.parse(date)
+  if(!Number.isFinite(origin) || origin>now) throw Error("Elige una fecha y hora de inicio válidas, sin superar la hora actual.")
+  const m=meterFor(row)
+  const meter={...m,origin}
+  if(m.at!==null){
+    if(m.measuredAt!=null || !m.accumulated){
+      if(origin>(m.measuredAt??m.at)) throw Error("El inicio debe ser anterior a la lectura del cargador.")
+    }else if(origin>=m.at){
+      meter.kwh=null
+      meter.at=null
+      delete meter.segments
+      delete meter.accumulated
+    }else if(m.segments?.length){
+      let t=origin,energy=0
+      meter.segments=m.segments.filter(s=>s.until>origin)
+      for(const s of meter.segments){
+        energy+=(s.until-t)*s.kw/3600000
+        t=s.until
+      }
+      meter.kwh=energy
+    }else{
+      // En sesiones antiguas solo tenemos los kWh acumulados, sin los cambios individuales.
+      const mean=m.at>m.origin?m.kwh*3600000/(m.at-m.origin):(m.kw??0)
+      meter.kwh=mean*(m.at-origin)/3600000
+    }
+  }
+  return {...row,date,meter}
 }

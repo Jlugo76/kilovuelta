@@ -160,6 +160,55 @@ function clockText(seconds){
 function meterRate(row){
   return row.rate??(row.place==="Casa" && state.config.price!==null?homeRate(state.config):null)
 }
+let startId=null
+function previewStart(){
+  const initial=state.rows.find(r=>r.id===startId)
+  const day=$("startDay").value
+  const time=$("startTime").value
+  $("startError").textContent=""
+  $("startPreview").textContent=""
+  try{
+    if(!initial?.pending) throw Error("Esta carga ya no está en curso.")
+    const date=day+"T"+time
+    const now=Date.now()
+    const updated=reviseStart(initial,date,now)
+    if(state.rows.some(r=>r.id!==initial.id && r.date===date && r.km===initial.km)){
+      throw Error("Ya hay otra carga a esa hora con el mismo kilometraje.")
+    }
+    const live=liveCost(updated,state.config,now)
+    const details=[clockText(live.elapsed)]
+    if(live.kwh!==null) details.push(fmt(live.kwh,3)+" kWh")
+    if(live.cost!==null) details.push((live.fixed?"":"≈ ")+money(Math.round(live.cost*100)))
+    $("startPreview").textContent=details.join(" · ")
+    return updated
+  }catch(error){
+    $("startError").textContent=error.message
+    return null
+  }
+}
+function openStart(row){
+  startId=row.id
+  $("startDay").max=localTime().slice(0,10)
+  $("startDay").value=row.date.slice(0,10)
+  $("startTime").value=row.date.slice(11)
+  const m=meterFor(row)
+  $("startNote").textContent=m.accumulated && !m.segments && !m.measuredAt?
+    "Se recalculará el tramo anterior con su potencia media. La carga seguirá en curso.":
+    "Se actualizarán el tiempo y el coste estimado. La carga seguirá en curso."
+  previewStart()
+  $("editStart").showModal()
+}
+$("startForm").oninput=previewStart
+$("startForm").onsubmit=event=>{
+  event.preventDefault()
+  const updated=previewStart()
+  if(!updated) return
+  try{
+    persist({...state,rows:state.rows.map(r=>r.id===updated.id?updated:r)})
+    $("editStart").close()
+    selectPeriod(updated.date.slice(0,7))
+  }catch(error){$("startError").textContent=error.message}
+}
 function openMeter(row){
   meterRow=row
   const meter=meterFor(row)
@@ -215,7 +264,12 @@ function drawActive(rows){
     if(row.start!==null) details.push("Inicio "+row.start+" %")
     if(row.km!==null) details.push(fmt(row.km,0)+" km")
     const tariff=meterRate(row)
-    info.append(status,element("strong",place),element("small",details.join(" · ")))
+    const editStart=action("Inicio · "+details[0],()=>openStart(row))
+    editStart.className="editStartButton"
+    editStart.setAttribute("aria-label","Editar inicio de la carga del "+details[0])
+    editStart.setAttribute("aria-haspopup","dialog")
+    info.append(status,element("strong",place),editStart)
+    if(details.length>1) info.append(element("small",details.slice(1).join(" · ")))
     if(tariff!==null) info.append(element("small",fmt(tariff,6)+" €/kWh","liveTariff"))
     const price=element("div",undefined,"livePrice")
     const caption=element("small")
@@ -538,12 +592,13 @@ form.onsubmit=event=>{
     if(!valid) return
     const previous=state.rows.find(r=>r.id===editing)
     const origin=!previous && row.date===openedDate?openedAt:Date.parse(row.date)
-    const same=previous?.pending && previous.date===row.date && previous.place===row.place
+    const same=previous?.pending && previous.place===row.place
     const kw=field("chargePower").value===""?null:field("chargePower").valueAsNumber
-    row.meter=same?changePower(previous,kw,null,Date.now()):{origin,kwh:null,at:null,kw}
+    try{
+      row.meter=same?changePower(reviseStart(previous,row.date,Date.now()),kw,null,Date.now()):{origin,kwh:null,at:null,kw}
+    }catch(error){$("alert").textContent=error.message;return}
     if(same && previous.measured!==row.measured){
-      row.meter.kwh=null
-      row.meter.at=null
+      row.meter={origin:row.meter.origin,kw,kwh:null,at:null}
     }
     Object.assign(row,{pending:true,energy:null,cents:null,finish:"",rate:Number.isFinite(row.rate)?row.rate:null})
   }
