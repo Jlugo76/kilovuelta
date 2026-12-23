@@ -227,7 +227,7 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
 }
 
 /* Carga abierta. La animación indica actividad, no mide el nivel del coche. */
-.activeCharge,#savePending {
+#savePending {
   display:flex;
   align-items:center;
   gap:14px;
@@ -235,16 +235,6 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
   background:#fff3f2;
   border:1px solid #f5d6d5;
 }
-.activeCharge {
-  padding:15px 19px;
-  border-radius:18px;
-  margin-bottom:15px;
-  box-shadow:0 6px 20px -14px #9a31423d;
-}
-.activeCharge>div {flex:1;min-width:0;overflow-wrap:anywhere}
-.activeCharge small {color:#79565a;margin-top:2px}
-.activeCharge button {color:#933946;background:#fff;border-color:#efc9ca}
-.activeCharge button:hover,#savePending:hover {background:#ffe5e3;border-color:#e899a2}
 #savePending {flex:1;justify-content:center;gap:11px}
 #pendingHelp {margin:14px 0 0;color:#81454e}
 .saveActions {margin-top:16px;gap:9px}
@@ -283,10 +273,92 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
   .batteryIcon::before {animation:none;transform:scaleX(.72)}
 }
 @media(max-width:520px){
-  .activeCharge {padding:12px;gap:10px;border-radius:15px}
-  .activeCharge button {font-size:14px;padding:8px 11px}
-  .activeCharge b {font-size:15px}
-  .activeCharge small {font-size:13px}
-  .activeCharge .batteryIcon {--cell:27px}
   .saveActions button {font-size:14px;padding:9px 12px}
 }
+
+/* Panel para la sesión abierta */
+#savePending:hover {background:#ffe5e3;border-color:#e899a2}
+.activeCharge {
+  display:grid;
+  grid-template-columns:clamp(128px,16vw,196px) minmax(0,1.3fr) minmax(204px,1fr) auto;
+  grid-template-areas:"art info price actions";
+  align-items:center;
+  gap:20px;
+  padding:18px 24px 18px 12px;
+  border:1px solid #f3d9d4;
+  border-radius:22px;
+  margin-bottom:18px;
+  background:radial-gradient(ellipse at 2% 110%,#ffcfc783,transparent 52%),linear-gradient(112deg,#fff1ed,#fffbfa 62%,#fff5f4);
+  box-shadow:0 12px 30px -20px #89344245;
+}
+.evArt {grid-area:art;display:block;width:100%;max-width:210px}
+.evCable {animation:powerFlow 1s linear infinite}
+.evFill {transform-origin:115px 20px;animation:powerCell 2.8s ease-in-out infinite}
+.evCell {animation:floatCell 3s ease-in-out infinite}
+.evSpark {animation:chargingGlow 2.1s ease-in-out infinite}
+@keyframes powerFlow {to{stroke-dashoffset:-28}}
+@keyframes powerCell {0%,100%{transform:scaleX(.18)} 68%,88%{transform:scaleX(1)}}
+@keyframes floatCell {50%{transform:translateY(-3px)}}
+@keyframes chargingGlow {50%{opacity:.35}}
+.chargeInfo {grid-area:info;min-width:0;overflow-wrap:anywhere}
+.chargeInfo>strong {display:block;font-size:21px;letter-spacing:-.04em;margin:4px 0 1px}
+.chargeStatus {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chargeStatus b {display:inline-flex;align-items:center;gap:8px;font-size:13px;border-radius:20px;padding:4px 10px;background:#ffdedc;color:#943442}
+.chargeStatus b:before {content:"";width:7px;height:7px;background:#d24156;box-shadow:0 0 0 3px #fbc0c6;border-radius:50%;animation:chargingGlow 1.8s ease-in-out infinite}
+.liveClock {font-size:15px;letter-spacing:.03em;color:#66434a;font-weight:600}
+.livePrice {grid-area:price;border-left:1px solid #f1d9d6;padding-left:clamp(16px,2.4vw,36px);min-width:0}
+.livePrice small,.chargeInfo small {color:#75575a;font-size:14px}
+.liveAmount {display:flex;align-items:baseline;color:#98334a;line-height:1.15;letter-spacing:-.045em;font-size:clamp(29px,3vw,40px);margin:3px 0}
+.liveAmount b {font-size:.72em;margin-left:.23em}
+.liveFraction {font-size:.64em;color:#b55869;letter-spacing:-.03em;font-weight:600}
+.liveStats {font-weight:600}
+.livePrice .liveActual {color:var(--teal);font-size:13px;margin-top:3px}
+.chargeButtons {grid-area:actions;display:flex;gap:9px}
+.chargeButtons button {border-color:#eac8c7;color:#853446;background:#ffffffb8}
+.chargeButtons button:hover {background:#ffefeb}
+.chargeButtons button:last-child {background:#9e364a;border-color:#9e364a;color:white}
+.chargeButtons button:last-child:hover {background:#842b40}
+#meter {width:min(440px,94vw)}
+#meterForm small,#meterForm button {margin-top:14px}
+#meterPrevious {color:var(--teal);font-weight:600}
+#meterPrevious:empty {display:none}
+#meterError {color:#9e364a;padding-top:10px}
+#meterForm button {width:100%}
+#powerLabel {margin:14px 0}
+@media (max-width:980px){
+  .chargeButtons {flex-direction:column}
+  .activeCharge {padding:16px;gap:15px}
+}
+@media (max-width:760px){
+  .activeCharge {
+    grid-template-columns:minmax(0,1fr) minmax(114px,38%);
+    grid-template-areas:"info art" "price price" "actions actions";
+    gap:12px 4px;
+    padding:16px;
+    border-radius:18px;
+    margin-bottom:12px;
+    background:radial-gradient(ellipse at 105% 5%,#ffd1c99c,transparent 54%),linear-gradient(140deg,#fff2ef,#fffafa);
+  }
+  .evArt {justify-self:end}
+  .chargeInfo>strong {font-size:18px}
+  .chargeInfo small,.livePrice small {font-size:13px}
+  .chargeStatus {gap:5px 9px}
+  .chargeStatus b,.liveClock {font-size:12px}
+  .livePrice {border-left:0;border-top:1px solid #eed7d5;padding:11px 0 0;display:grid;grid-template-columns:1fr auto;align-items:center}
+  .liveAmount {font-size:32px;margin:0;grid-column:2;grid-row:1/3}
+  .livePrice .liveActual {grid-column:1/-1}
+  .chargeButtons {flex-direction:row}
+  .chargeButtons button {flex:1}
+}
+@media(max-width:365px){
+  .activeCharge {padding:12px;grid-template-columns:1fr 32%}
+  .liveAmount {font-size:26px}
+  .livePrice small {font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .evArt *,.chargeStatus b:before {animation:none}
+}
+
+.chargeInfo .liveTariff {color:#853446;font-weight:600;margin-top:3px}
+.liveAmount {white-space:nowrap}
+.liveStats {overflow-wrap:anywhere;padding-right:4px}

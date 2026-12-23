@@ -3,7 +3,7 @@ const fs=require("node:fs")
 const path=require("node:path")
 const assert=require("node:assert/strict")
 const source=["calculos.js","sync.js"].map(file=>fs.readFileSync(path.join(__dirname,"../js",file),"utf8")).join("\n")
-const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession}")()
+const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost}")()
 
 // Datos sintéticos.
 const defaults={capacity:60,loss:0,price:null,tax:0,vat:0,peak:0,valley:0,peakRate:0,valleyRate:0,surplus:0}
@@ -34,6 +34,25 @@ assert.equal(validSession({...ongoing,end:50}),false)
 assert.equal(validSession({...ongoing,pending:false}),false)
 assert.equal(validSession({...b,end:null,start:null}),true)
 assert.deepEqual(aggregate(rowsByDate([a,ongoing])),{cents:1500,energy:30,distance:10})
+// El contador no escribe importes provisionales en el historial.
+const startTime=Date.parse(ongoing.date)
+const home={...ongoing,place:"Casa",rate:.2}
+const hour=3600000
+const approx=(n,expected)=>assert.equal(Math.abs(n-expected)<1e-8,true)
+const live=liveCost(home,defaults,startTime+hour)
+approx(live.cost,.72)
+approx(live.kwh,3.6)
+assert.equal(live.elapsed,3600)
+assert.equal(liveCost(ongoing,defaults,startTime+hour).cost,null)
+assert.equal(liveCost(home,defaults,startTime-hour).cost,0)
+assert.equal(liveCost(home,defaults,startTime+24*hour).limited,true)
+approx(liveCost({...home,config:{...defaults,loss:10}},defaults,startTime+hour).cost,.72)
+const reading={...home,meter:{kw:2,origin:startTime,kwh:3,at:startTime+hour}}
+assert.equal(validSession(reading),true)
+assert.equal(validSession({...home,meter:{...reading.meter,kw:-1}}),false)
+approx(liveCost(reading,defaults,startTime+1.5*hour).cost,.8)
+approx(liveCost({...reading,paid:2},defaults,startTime+hour).cost,2)
+assert.deepEqual(merge(null,data(),data(reading)),data(reading))
 const active=data(a,ongoing)
 assert.deepEqual(merge(null,data(),active),active)
 assert.deepEqual(merge(active,active,data(a,b)),data(a,b))

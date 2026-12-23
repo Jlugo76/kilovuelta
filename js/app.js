@@ -38,6 +38,7 @@ let snapshot=null
 let metric="energy"
 let editing=null
 let sessionConfig
+let openedAt,openedDate
 let period=localTime().slice(0,7)
 function reload(){
   try{
@@ -144,23 +145,115 @@ function drawBreakdown(rows,total){
 function shortDate(row){
   return new Date(row.date).toLocaleDateString("es-ES",{day:"numeric",month:"short"})
 }
+let liveTimer=null
+let currentClocks=[]
+let meterRow=null
+function tickCharges(){
+  if(document.hidden) return
+  const now=Date.now()
+  for(const update of currentClocks) update(now)
+}
+document.addEventListener("visibilitychange",tickCharges)
+function clockText(seconds){
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(two).join(":")
+}
+function meterRate(row){
+  return row.rate??(row.place==="Casa" && state.config.price!==null?homeRate(state.config):null)
+}
+function openMeter(row){
+  meterRow=row
+  const meter=meterFor(row)
+  $("meterError").textContent=""
+  $("meterPower").value=meter.kw??""
+  $("meterRate").value=meterRate(row)??""
+  $("meterRead").value=""
+  $("meterPrevious").textContent=meter.at!==null?
+    "Última lectura · "+fmt(meter.kwh,3)+" kWh a las "+new Date(meter.at).toLocaleTimeString("es-ES"):
+    row.measured!==null?"Lectura guardada · "+fmt(row.measured,3)+" kWh":""
+  $("meter").showModal()
+}
+$("meterForm").onsubmit=event=>{
+  event.preventDefault()
+  const row=state.rows.find(r=>r.id===meterRow?.id)
+  const number=id=>$(id).value===""?null:$(id).valueAsNumber
+  try{
+    if(!row?.pending) throw Error("Esta carga ya no está en curso.")
+    const kw=number("meterPower")
+    const reading=number("meterRead")
+    const rate=number("meterRate")??meterRate(row)
+    const meter={...meterFor(row),kw}
+    if(reading!==null){
+      meter.kwh=reading
+      meter.at=Date.now()
+    }
+    const updated={...row,meter,rate,calculatedRate:false}
+    persist({...state,rows:state.rows.map(r=>r.id===row.id?updated:r)})
+    $("meter").close()
+    render()
+  }catch(error){$("meterError").textContent=error.message}
+}
 function drawActive(rows){
   const active=$("activeCharges")
+  clearInterval(liveTimer)
+  currentClocks=[]
   active.replaceChildren()
   for(const row of rows.slice().reverse()){
     const item=element("article",undefined,"activeCharge")
-    const icon=element("span",undefined,"batteryIcon")
-    icon.setAttribute("aria-hidden","true")
-    const info=element("div")
+    const info=element("div",undefined,"chargeInfo")
     const place=row.provider||row.station||(row.place==="Casa"?"En casa":"Fuera")
+    const clock=element("span",undefined,"liveClock")
+    clock.setAttribute("role","timer")
+    const status=element("div",undefined,"chargeStatus")
+    status.append(element("b","En curso"),clock)
     const details=[shortDate(row)+" · "+row.date.slice(11)]
     if(row.start!==null) details.push("Inicio "+row.start+" %")
     if(row.km!==null) details.push(fmt(row.km,0)+" km")
-    info.append(element("b","En curso · "+place),element("small",details.join(" · ")))
+    const tariff=meterRate(row)
+    info.append(status,element("strong",place),element("small",details.join(" · ")))
+    if(tariff!==null) info.append(element("small",fmt(tariff,6)+" €/kWh","liveTariff"))
+    const price=element("div",undefined,"livePrice")
+    const caption=element("small")
+    const amount=element("div",undefined,"liveAmount")
+    const whole=element("strong")
+    const fraction=element("span",undefined,"liveFraction")
+    const currency=element("b","€")
+    const stats=element("small",undefined,"liveStats")
+    const actual=element("small",undefined,"liveActual")
+    amount.append(whole,fraction,currency)
+    price.append(caption,amount,stats,actual)
+    const buttons=element("div",undefined,"chargeButtons")
+    const adjust=action("Ajustar",()=>openMeter(row))
     const finish=action("Finalizar",()=>openCharge(row))
     finish.setAttribute("aria-label","Finalizar carga del "+details[0])
-    item.append(icon,info,finish)
+    adjust.setAttribute("aria-label","Ajustar contador del "+details[0])
+    buttons.append(adjust,finish)
+    item.append($("evArt").content.cloneNode(true),info,price,buttons)
     active.append(item)
+    const meter=meterFor(row)
+    currentClocks.push(now=>{
+      const live=liveCost(row,state.config,now)
+      const value=live.cost==null?"—":fmt(live.cost,live.fixed?2:4)
+      clock.textContent=clockText(live.elapsed)
+      caption.textContent=live.cost===null?"Coste pendiente":row.paid!=null?"Total del recibo":
+        live.fixed?"Coste según lectura":live.limited?"Límite estimado":"Coste estimado"
+      whole.textContent=live.fixed || live.cost===null?value:value.slice(0,-2)
+      fraction.textContent=live.fixed || live.cost===null?"":value.slice(-2)
+      currency.hidden=live.cost===null
+      const facts=[]
+      if(live.kwh!==null) facts.push(fmt(live.kwh,3)+" kWh")
+      if(!live.fixed && live.kw!==null) facts.push(live.kw.toLocaleString("es-ES",{maximumFractionDigits:3})+" kW")
+      if(live.rate===null && row.paid==null) facts.push("Falta tarifa")
+      if(live.kwh===null && row.paid==null) facts.push("Falta potencia")
+      stats.textContent=facts.join(" · ")
+      actual.textContent=live.limited?"Comprueba si ya ha terminado":
+        meter.kwh!==null && live.rate!==null && !live.fixed?
+        "Última lectura · "+money(Math.round((meter.kwh*live.rate+Number.EPSILON)*100)):""
+      actual.hidden=!actual.textContent
+    })
+  }
+  if(currentClocks.length){
+    tickCharges()
+    liveTimer=setInterval(tickCharges,1000)
   }
 }
 function drawHistory(rows,hasPending){
@@ -355,6 +448,9 @@ function openCharge(row){
   const now=localTime()
   field("date").max=now
   field("date").value=now
+  openedDate=now
+  openedAt=Date.now()
+  field("chargePower").value=(row?.pending?meterFor(row).kw:initialPower(row?.place??"Casa"))??""
   if(row){
     for(const key of ["date","km","minutes","start","end","provider","station","paid","place","measured","rate"]){
       field(key).value=key==="rate" && row.calculatedRate?"":row[key]??""
@@ -394,6 +490,8 @@ function updateEstimate(){
   const canPend=row.end===null && (row.measured===null || !editing || state.rows.some(r=>r.id===editing && r.pending))
   $("saveCharge").hidden=!canFinish
   $("savePending").hidden=!canPend
+  $("powerLabel").hidden=!canPend
+  field("chargePower").disabled=!canPend
   $("pendingHelp").hidden=!canPend
   field("measured").required=canFinish && outside
   field("start").required=canFinish && row.measured===null
@@ -412,6 +510,7 @@ function updateEstimate(){
 form.oninput=updateEstimate
 field("place").onchange=()=>{
   field("rate").value=""
+  field("chargePower").value=initialPower(field("place").value)??""
   updateEstimate()
 }
 field("date").onfocus=()=>{field("date").max=localTime()}
@@ -430,6 +529,15 @@ form.onsubmit=event=>{
     const valid=form.reportValidity()
     updateEstimate()
     if(!valid) return
+    const previous=state.rows.find(r=>r.id===editing)
+    const origin=!previous && row.date===openedDate?openedAt:Date.parse(row.date)
+    const same=previous?.pending && previous.date===row.date && previous.place===row.place
+    row.meter=same?{...meterFor(previous)}:{origin,kwh:null,at:null}
+    row.meter.kw=field("chargePower").value===""?null:field("chargePower").valueAsNumber
+    if(same && previous.measured!==row.measured){
+      row.meter.kwh=null
+      row.meter.at=null
+    }
     Object.assign(row,{pending:true,energy:null,cents:null,finish:"",rate:Number.isFinite(row.rate)?row.rate:null})
   }
   row.id=editing??(crypto.randomUUID?.()??Date.now()+"-"+Math.random())

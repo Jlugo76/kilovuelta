@@ -70,6 +70,7 @@ function validSession(row){
   if(!row || typeof row.id!=="string" || !row.id || !validConfig(row.config)) return false
   const {date,km,start,end,minutes,place,provider,measured,rate,energy,cents}=row
   if(row.pending!==undefined && typeof row.pending!=="boolean") return false
+  if(row.meter!==undefined && !validMeter(row.meter)) return false
   if(row.pending){
     if(end!==null || energy!==null || cents!==null || row.finish) return false
     if(rate!==null && (!Number.isFinite(rate) || rate<0)) return false
@@ -123,4 +124,35 @@ function parseReceipt(value,config){
   }
   if(!validSession(row) || new Date(date+"Z").toISOString().slice(0,16)!==date) throw Error("Revisa los datos del recibo.")
   return row
+}
+
+// El reloj se reconstruye desde la sesión guardada, sin escribir cada segundo.
+function initialPower(place){
+  return place==="Casa"?3.6:null
+}
+function meterFor(row){
+  return row.meter??{origin:Date.parse(row.date),kw:initialPower(row.place),kwh:null,at:null}
+}
+function validMeter(m){
+  if(!m || !Number.isSafeInteger(m.origin) || !Number.isFinite(new Date(m.origin).getTime())) return false
+  if(m.kw!==null && (!Number.isFinite(m.kw) || m.kw<0 || m.kw>1000)) return false
+  if(m.kwh===null) return m.at===null
+  return Number.isFinite(m.kwh) && m.kwh>=0 && Number.isSafeInteger(m.at) && m.at>=m.origin &&
+    Number.isFinite(new Date(m.at).getTime())
+}
+function liveCost(row,config,now){
+  const m=meterFor(row)
+  const elapsed=Math.max(0,Math.floor((now-m.origin)/1000))
+  const hours=Math.max(0,now-(m.at??m.origin))/3600000
+  const rate=row.rate??(row.place==="Casa" && config.price!==null?homeRate(config):null)
+  const maximum=row.config.capacity*(100-(row.start??0))/(100-row.config.loss)
+  const base=m.kwh??0
+  const projected=base+hours*(m.kw??0)
+  const limited=m.kw>0 && projected>=maximum
+  const estimate=m.kw===null?m.kwh:Math.max(base,Math.min(maximum,projected))
+  // Las lecturas y los importes facilitados tienen prioridad sobre la estimación.
+  const kwh=m.kwh===null && row.measured!==null?row.measured:estimate
+  const cost=row.paid??(rate!==null && kwh!==null?rate*kwh:null)
+  const fixed=row.paid!=null || (row.measured!==null && m.kwh===null) || (m.kwh!==null && m.kw===null)
+  return {elapsed,rate,cost,kwh,fixed,limited:limited && !fixed,kw:m.kw}
 }
