@@ -3,7 +3,7 @@ const fs=require("node:fs")
 const path=require("node:path")
 const assert=require("node:assert/strict")
 const source=["calculos.js","sync.js"].map(file=>fs.readFileSync(path.join(__dirname,"../js",file),"utf8")).join("\n")
-const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost}")()
+const {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost,changePower}=new Function(source+"\nreturn {mergeHistory,reconcileHistory,aggregate,rowsByDate,validSession,liveCost,changePower}")()
 
 // Datos sintéticos.
 const defaults={capacity:60,loss:0,price:null,tax:0,vat:0,peak:0,valley:0,peakRate:0,valleyRate:0,surplus:0}
@@ -36,7 +36,7 @@ assert.equal(validSession({...b,end:null,start:null}),true)
 assert.deepEqual(aggregate(rowsByDate([a,ongoing])),{cents:1500,energy:30,distance:10})
 // El contador no escribe importes provisionales en el historial.
 const startTime=Date.parse(ongoing.date)
-const home={...ongoing,place:"Casa",rate:.2}
+const home={...ongoing,place:"Casa",rate:.2,meter:{kw:3.6,kwh:null,at:null,origin:startTime}}
 const hour=3600000
 const approx=(n,expected)=>assert.equal(Math.abs(n-expected)<1e-8,true)
 const live=liveCost(home,defaults,startTime+hour)
@@ -47,6 +47,13 @@ assert.equal(liveCost(ongoing,defaults,startTime+hour).cost,null)
 assert.equal(liveCost(home,defaults,startTime-hour).cost,0)
 assert.equal(liveCost(home,defaults,startTime+24*hour).limited,true)
 approx(liveCost({...home,config:{...defaults,loss:10}},defaults,startTime+hour).cost,.72)
+const slow={...home,meter:changePower(home,2,null,startTime+hour)}
+approx(liveCost(slow,defaults,startTime+2*hour).kwh,5.6)
+const paused={...slow,meter:changePower(slow,0,null,startTime+2*hour)}
+approx(liveCost(paused,defaults,startTime+3*hour).cost,1.12)
+const resumed={...paused,meter:changePower(paused,1.4,null,startTime+3*hour)}
+approx(liveCost(resumed,defaults,startTime+4*hour).kwh,7)
+assert.equal(liveCost({...home,meter:undefined},defaults,startTime+hour).cost,null)
 const reading={...home,meter:{kw:2,origin:startTime,kwh:3,at:startTime+hour}}
 assert.equal(validSession(reading),true)
 assert.equal(validSession({...home,meter:{...reading.meter,kw:-1}}),false)

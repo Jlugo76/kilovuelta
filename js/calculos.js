@@ -127,15 +127,13 @@ function parseReceipt(value,config){
 }
 
 // El reloj se reconstruye desde la sesión guardada, sin escribir cada segundo.
-function initialPower(place){
-  return place==="Casa"?3.6:null
-}
 function meterFor(row){
-  return row.meter??{origin:Date.parse(row.date),kw:initialPower(row.place),kwh:null,at:null}
+  return row.meter??{origin:Date.parse(row.date),kw:null,kwh:null,at:null}
 }
 function validMeter(m){
   if(!m || !Number.isSafeInteger(m.origin) || !Number.isFinite(new Date(m.origin).getTime())) return false
   if(m.kw!==null && (!Number.isFinite(m.kw) || m.kw<0 || m.kw>1000)) return false
+  if(m.accumulated!==undefined && typeof m.accumulated!=="boolean") return false
   if(m.kwh===null) return m.at===null
   return Number.isFinite(m.kwh) && m.kwh>=0 && Number.isSafeInteger(m.at) && m.at>=m.origin &&
     Number.isFinite(new Date(m.at).getTime())
@@ -153,6 +151,15 @@ function liveCost(row,config,now){
   // Las lecturas y los importes facilitados tienen prioridad sobre la estimación.
   const kwh=m.kwh===null && row.measured!==null?row.measured:estimate
   const cost=row.paid??(rate!==null && kwh!==null?rate*kwh:null)
-  const fixed=row.paid!=null || (row.measured!==null && m.kwh===null) || (m.kwh!==null && m.kw===null)
+  const fixed=row.paid!=null || (row.measured!==null && m.kwh===null) || (m.kwh!==null && m.kw===null && !m.accumulated)
   return {elapsed,rate,cost,kwh,fixed,limited:limited && !fixed,kw:m.kw}
+}
+
+// Cerrar el tramo anterior sin redondear. El nuevo valor se aplica desde ahora.
+function changePower(row,kw,reading,now){
+  const before=meterFor(row)
+  if(reading!==null) return {origin:before.origin,kw,kwh:reading,at:now,accumulated:false}
+  if(kw===before.kw || (before.kw===null && before.kwh===null)) return {...before,kw}
+  const live=liveCost(row,row.config,now)
+  return {origin:before.origin,kw,kwh:live.kwh,at:now,accumulated:!live.fixed || !!before.accumulated}
 }

@@ -165,12 +165,21 @@ function openMeter(row){
   const meter=meterFor(row)
   $("meterError").textContent=""
   $("meterPower").value=meter.kw??""
-  $("meterRate").value=meterRate(row)??""
+  const price=meterRate(row)
+  $("meterRate").readOnly=price!==null
+  $("meterRate").value=price===null?"":Number(price.toFixed(6))
+  $("meterPower").required=meter.kw!==null
+  $("meterHelp").textContent=meter.kw===null && meter.at===null?
+    "La primera potencia se aplica desde el inicio de la carga. Indica los cambios cuando se produzcan.":
+    "La nueva potencia se aplica al guardar. Se conserva el coste acumulado. Usa Pausa si dejas de cargar."
   $("meterRead").value=""
   $("meterPrevious").textContent=meter.at!==null?
-    "Última lectura · "+fmt(meter.kwh,3)+" kWh a las "+new Date(meter.at).toLocaleTimeString("es-ES"):
+    (meter.accumulated?"Acumulado · ":"Última lectura · ")+fmt(meter.kwh,3)+" kWh a las "+new Date(meter.at).toLocaleTimeString("es-ES"):
     row.measured!==null?"Lectura guardada · "+fmt(row.measured,3)+" kWh":""
   $("meter").showModal()
+}
+for(const [id,power] of [["pausePower",0],["slowPower",2],["regularPower",3.6]]){
+  $(id).onclick=()=>{$("meterPower").value=power}
 }
 $("meterForm").onsubmit=event=>{
   event.preventDefault()
@@ -180,12 +189,8 @@ $("meterForm").onsubmit=event=>{
     if(!row?.pending) throw Error("Esta carga ya no está en curso.")
     const kw=number("meterPower")
     const reading=number("meterRead")
-    const rate=number("meterRate")??meterRate(row)
-    const meter={...meterFor(row),kw}
-    if(reading!==null){
-      meter.kwh=reading
-      meter.at=Date.now()
-    }
+    const rate=meterRate(row)??number("meterRate")
+    const meter=changePower(row,kw,reading,Date.now())
     const updated={...row,meter,rate,calculatedRate:false}
     persist({...state,rows:state.rows.map(r=>r.id===row.id?updated:r)})
     $("meter").close()
@@ -198,13 +203,14 @@ function drawActive(rows){
   currentClocks=[]
   active.replaceChildren()
   for(const row of rows.slice().reverse()){
-    const item=element("article",undefined,"activeCharge")
+    const meter=meterFor(row)
+    const item=element("article",undefined,meter.kw===0?"activeCharge isPaused":"activeCharge")
     const info=element("div",undefined,"chargeInfo")
     const place=row.provider||row.station||(row.place==="Casa"?"En casa":"Fuera")
     const clock=element("span",undefined,"liveClock")
     clock.setAttribute("role","timer")
     const status=element("div",undefined,"chargeStatus")
-    status.append(element("b","En curso"),clock)
+    status.append(element("b",meter.kw===0?"En pausa":"En curso"),clock)
     const details=[shortDate(row)+" · "+row.date.slice(11)]
     if(row.start!==null) details.push("Inicio "+row.start+" %")
     if(row.km!==null) details.push(fmt(row.km,0)+" km")
@@ -222,14 +228,13 @@ function drawActive(rows){
     amount.append(whole,fraction,currency)
     price.append(caption,amount,stats,actual)
     const buttons=element("div",undefined,"chargeButtons")
-    const adjust=action("Ajustar",()=>openMeter(row))
+    const adjust=action(meter.kw===null?"Indicar kW":"Cambiar kW",()=>openMeter(row))
     const finish=action("Finalizar",()=>openCharge(row))
     finish.setAttribute("aria-label","Finalizar carga del "+details[0])
     adjust.setAttribute("aria-label","Ajustar contador del "+details[0])
     buttons.append(adjust,finish)
     item.append($("evArt").content.cloneNode(true),info,price,buttons)
     active.append(item)
-    const meter=meterFor(row)
     currentClocks.push(now=>{
       const live=liveCost(row,state.config,now)
       const value=live.cost==null?"—":fmt(live.cost,live.fixed?2:4)
@@ -246,7 +251,7 @@ function drawActive(rows){
       if(live.kwh===null && row.paid==null) facts.push("Falta potencia")
       stats.textContent=facts.join(" · ")
       actual.textContent=live.limited?"Comprueba si ya ha terminado":
-        meter.kwh!==null && live.rate!==null && !live.fixed?
+        meter.kwh!==null && !meter.accumulated && live.rate!==null && !live.fixed?
         "Última lectura · "+money(Math.round((meter.kwh*live.rate+Number.EPSILON)*100)):""
       actual.hidden=!actual.textContent
     })
@@ -450,7 +455,8 @@ function openCharge(row){
   field("date").value=now
   openedDate=now
   openedAt=Date.now()
-  field("chargePower").value=(row?.pending?meterFor(row).kw:initialPower(row?.place??"Casa"))??""
+  field("chargePower").value=row?.pending?meterFor(row).kw??"":""
+  field("chargePower").required=!!row?.pending && meterFor(row).kw!==null
   if(row){
     for(const key of ["date","km","minutes","start","end","provider","station","paid","place","measured","rate"]){
       field(key).value=key==="rate" && row.calculatedRate?"":row[key]??""
@@ -510,7 +516,8 @@ function updateEstimate(){
 form.oninput=updateEstimate
 field("place").onchange=()=>{
   field("rate").value=""
-  field("chargePower").value=initialPower(field("place").value)??""
+  field("chargePower").value=""
+  field("chargePower").required=false
   updateEstimate()
 }
 field("date").onfocus=()=>{field("date").max=localTime()}
@@ -532,8 +539,8 @@ form.onsubmit=event=>{
     const previous=state.rows.find(r=>r.id===editing)
     const origin=!previous && row.date===openedDate?openedAt:Date.parse(row.date)
     const same=previous?.pending && previous.date===row.date && previous.place===row.place
-    row.meter=same?{...meterFor(previous)}:{origin,kwh:null,at:null}
-    row.meter.kw=field("chargePower").value===""?null:field("chargePower").valueAsNumber
+    const kw=field("chargePower").value===""?null:field("chargePower").valueAsNumber
+    row.meter=same?changePower(previous,kw,null,Date.now()):{origin,kwh:null,at:null,kw}
     if(same && previous.measured!==row.measured){
       row.meter.kwh=null
       row.meter.at=null

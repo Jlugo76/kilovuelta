@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
-  <link rel="stylesheet" href="css/estilos.css?v=8">
-  <script src="js/calculos.js?v=8" defer></script>
+  <link rel="stylesheet" href="css/estilos.css?v=9">
+  <script src="js/calculos.js?v=9" defer></script>
   <script src="js/foto.js" defer></script>
-  <script src="js/sync.js?v=8" defer></script>
-  <script src="js/app.js?v=8" defer></script>
-  <script src="js/nube.js?v=8" defer></script>
+  <script src="js/sync.js?v=9" defer></script>
+  <script src="js/app.js?v=9" defer></script>
+  <script src="js/nube.js?v=9" defer></script>
 </head>
 <body>
 <header>
@@ -106,12 +106,18 @@
  <div class="row"><h2 id="meterTitle">Contador de carga</h2><button class="close" type="button" aria-label="Cerrar">×</button></div>
  <form id="meterForm">
   <div class="fields">
-   <label>Potencia media (kW)<input id="meterPower" type="number" step="any" min="0" max="1000" inputmode="decimal" placeholder="Indica los kW"></label>
+   <label>Potencia actual (kW)<input id="meterPower" type="number" step="any" min="0" max="1000" inputmode="decimal" placeholder="Indica los kW"></label>
    <label>Precio final (€/kWh)<input id="meterRate" type="number" step="any" min="0" inputmode="decimal" placeholder="Añade tu tarifa"></label>
   </div>
+  <div class="presetPower">
+   <button id="pausePower" type="button">Pausa</button>
+   <button id="slowPower" type="button">2 kW</button>
+   <button id="regularPower" type="button">3,6 kW</button>
+  </div>
+  <small id="meterHelp"></small>
   <label>kWh acumulados que marca el cargador<input id="meterRead" type="number" step="any" min="0" inputmode="decimal" placeholder="Lectura opcional de esta sesión"></label>
   <small id="meterPrevious"></small>
-  <small>El coste se estima con la potencia media y el tiempo desde el inicio o la última lectura. Al introducir los kWh actuales, el contador continúa desde esa lectura. Al finalizar, indica los datos definitivos.</small>
+  <small>Si indicas una lectura, el contador continúa desde esos kWh. Al finalizar, usa los datos definitivos.</small>
   <p role="alert" id="meterError"></p>
   <button class="primary" type="submit">Actualizar contador</button>
  </form>
@@ -147,7 +153,7 @@
    <div id="suggestions"></div>
   </details>
   <p id="alert" role="alert"></p>
-  <label id="powerLabel">Potencia de carga (kW)<input type="number" step="any" min="0" max="1000" name="chargePower" inputmode="decimal" placeholder="Para estimar el coste"></label>
+  <label id="powerLabel">Potencia de carga (kW)<input type="number" step="any" min="0" max="1000" name="chargePower" inputmode="decimal" placeholder="Potencia actual, p. ej. 2 o 3,6"></label>
   <small id="pendingHelp">Pulsa «En curso» para guardar ahora y añadir el porcentaje final después.</small>
   <div class="row saveActions">
    <button id="delete" type="button">Eliminar</button>

@@ -362,3 +362,12 @@ td:last-child,th:last-child {text-align:right;color:var(--teal);font-weight:600}
 .chargeInfo .liveTariff {color:#853446;font-weight:600;margin-top:3px}
 .liveAmount {white-space:nowrap}
 .liveStats {overflow-wrap:anywhere;padding-right:4px}
+
+#meterForm .presetPower {display:flex;gap:8px;flex-wrap:wrap}
+#meterForm .presetPower button {flex:1;margin:0;padding:7px;white-space:nowrap;color:#853446;background:#fff2ef;border-color:#efdad8}
+#meterForm .presetPower button:hover {background:#ffe5df}
+#meterHelp {margin:12px 0 18px}
+#meterRate:read-only {color:var(--teal);background:var(--bg)}
+.activeCharge.isPaused .evArt *, .activeCharge.isPaused .chargeStatus b:before {animation-play-state:paused}
+.activeCharge.isPaused .chargeStatus b {color:#625747;background:#f3e8d8}
+.activeCharge.isPaused .chargeStatus b:before {background:#886a45;box-shadow:none}
