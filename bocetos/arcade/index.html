@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070f25">
-<title>Kilovuelta · Arcade</title>
+<title>Luxray × Kia EV3 · Kilovuelta Arcade</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 20%,#193659,#070f25 74%);color:#eafaff;min-height:100svh;display:grid;place-items:center;font:16px/1.35 system-ui,sans-serif}
@@ -29,11 +29,37 @@ button[aria-pressed=true]{color:#10213e;background:#93e5ff;box-shadow:0 3px 0 #3
 button:focus-visible{outline:2px solid #ffd861;outline-offset:3px}
 p{font-size:13px;color:#a1bbd5;margin:20px 0 0}
 @media(max-width:540px){button{padding:9px 10px;font-size:12px}nav{gap:4px}footer{gap:8px}.tag{font-size:10px}}
+[hidden]{display:none!important}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.picks button{display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 0 10px;background:radial-gradient(ellipse at 30% 58%,#41638a,#162c53 60%);color:white;border-radius:14px;font:700 17px system-ui}
+.picks button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),0 0 18px #42caff1a;color:var(--accent)}
+.picks canvas{width:42%;max-width:92px}
+.picks span{text-align:left}
+.picks small{display:block;color:var(--accent);font-size:11px;font-weight:600;letter-spacing:2px}
+figure{margin:0 0 12px;border:1px solid #477daa;border-radius:14px;overflow:hidden;background:#0e2040}
+figcaption{padding:10px 15px;font-weight:700}
+.tools{display:flex;gap:6px}
+@media(max-width:620px){
+.picks{gap:7px;margin-bottom:12px}
+.picks button{flex-direction:column;gap:2px;font-size:14px}
+.picks canvas{width:67%}
+.picks small{display:none}
+footer{justify-content:center;margin-top:14px}
+p{text-align:center}
+main{margin:18px auto}
+}
+@media(min-width:1000px){main:has(.comparison:not([hidden])){width:min(94vw,1600px)}.comparison{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
 </style></head>
 <body><main>
-<header><h1>Kilovuelta <i>Arcade</i></h1><span class="tag">Boceto 2D</span></header>
+<header><h1>Kilovuelta <i>Arcade</i></h1><span class="tag">Luxray × EV3</span></header>
+<div class="picks" role="group" aria-label="Versión de Luxray">
+<button data-lux="0" aria-pressed="false" style="--accent:#fff17a"><canvas width="100" height="96" aria-hidden="true"></canvas><span><small>01</small>Prisma</span></button>
+<button data-lux="1" aria-pressed="true" style="--accent:#65f7ff"><canvas width="100" height="96" aria-hidden="true"></canvas><span><small>02</small>Clásico</span></button>
+<button data-lux="2" aria-pressed="false" style="--accent:#c7adff"><canvas width="100" height="96" aria-hidden="true"></canvas><span><small>03</small>Mini</span></button>
+</div>
+<div class="comparison" hidden><figure><figcaption>01 · Prisma</figcaption><canvas width="320" height="144"></canvas></figure><figure><figcaption>02 · Clásico</figcaption><canvas width="320" height="144"></canvas></figure><figure><figcaption>03 · Mini</figcaption><canvas width="320" height="144"></canvas></figure></div>
 <div class="card">
-<canvas id="scene" width="320" height="144" role="img" aria-label="Kia EV3 azul escarcha recibiendo energía eléctrica en un paisaje de montaña"></canvas>
+<canvas id="scene" width="320" height="144" role="img" aria-label="Luxray cargando un Kia EV3 azul escarcha con rayos eléctricos"></canvas>
 <div class="panel">
 <div><small>Vehículo</small><b>KIA EV3</b></div>
 <div><small>Tiempo</small><b>01:30:00</b></div>
@@ -41,12 +67,12 @@ p{font-size:13px;color:#a1bbd5;margin:20px 0 0}
 <div><small>Coste</small><b>0,48 €</b></div>
 </div></div>
 <footer><nav aria-label="Fondo"><button data-theme="0" aria-pressed="true">Noche</button><button data-theme="1" aria-pressed="false">Ocaso</button><button data-theme="2" aria-pressed="false">Nieve</button></nav>
-<button id="pause">Pausar</button></footer>
-<p>Kia EV3 · Frost Blue · Datos de ejemplo</p>
+<div class="tools"><button id="compare" aria-pressed="false">Ver las tres</button><button id="pause">Pausar</button></div></footer>
+<p>Kia EV3 · Azul escarcha · Boceto con datos de ejemplo</p>
 </main><script>
 "use strict"
 const canvas=document.getElementById("scene")
-const ctx=canvas.getContext("2d")
+let ctx=canvas.getContext("2d")
 ctx.imageSmoothingEnabled=false
 const navy="#08142d",ice="#affaff",white="#f8ffff",gold="#ffdb67"
 const palettes=[
@@ -54,7 +80,7 @@ const palettes=[
   ["#5361b4","#9578d0","#f58da6","#ffb483","#ffdf98","#b370a3","#613f82","#32265e","#cc789f","#57386f"],
   ["#538fd3","#7eb6ed","#a6daf7","#c9f3ff","#ebfcff","#95bfdc","#487fab","#2c587f","#a4d5ec","#689cc8"]
 ]
-let theme=0,frame=0,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches
+let theme=0,frame=18,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches
 function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function line(x,y,X,Y,c,n=1){
   const count=Math.max(1,Math.abs(X-x),Math.abs(Y-y))
@@ -181,47 +207,195 @@ function car(t,pulse){
     box(130,126,60,1,ice);box(151,129,28,1,"#4bd6ff")
   }
 }
-function beacon(t,pulse){
-  const y=76+Math.round(Math.sin(t/5)*3)
-  oval(51,119,35,5,navy)
-  box(24,111,55,9,navy);box(28,110,47,5,"#415992");box(33,108,37,4,"#5978b4")
-  box(28,116,46,2,pulse?white:"#45d5ff")
-  for(let i=0;i<5;i++){
-    const a=(t+i*6)%30
-    box(34+i*9,108-a,1,4,ice)
+// Tres sprites de Luxray dibujados por capas a partir de las referencias.
+const ink="#080d20",fur="#1c1c35",mid="#363858",lit="#545a82",blue="#3e8bea",sky="#72cdff",deep="#25448a",amber="#f1a327",red="#ed4054"
+const colors=[["#fff067","#ffba26"],["#65f7ff","#1592ff"],["#bb9aff","#7540ec"]]
+let style=1
+function plate(c,p,border=ink){
+  path(border,p.concat(p.slice(0,2)),2)
+  poly(c,p)
+}
+function star(x,y,hot){
+  ctx.save();ctx.translate(x,y)
+  plate(amber,[-7,-1,-2,-2,0,-7,3,-2,8,-2,4,2,5,7,0,4,-5,7,-4,2])
+  poly(hot?white:gold,[-6,-1,-1,-1,0,-6,2,-1,7,-1,2,2,3,5,0,3,-4,5,-3,1])
+  box(-1,-2,2,2,white);ctx.restore()
+}
+function tail(x,y,bx,by,v,hot){
+  const a=[x,y,x-5,y-11,7+v,by+19,5+v,by+12,7+v,by+5,13+v,by+1,bx,by]
+  path(ink,a.map(z=>z-2),5)
+  path(mid,a.map(z=>z-1),2)
+  star(bx,by,hot)
+}
+function paw(x,y,c,light){
+  oval(x,y,6,3,ink);box(x-5,y-2,10,4,c);box(x-4,y-3,7,2,c)
+  box(x+1,y-2,3,2,light);box(x-3,y-1,2,1,light)
+}
+function classic(t,dy,dx,hot,v){
+  tail(29,51,27+v,12+v,v,hot)
+  // Patas del lado opuesto.
+  plate(deep,[23,56,36,64,28,75,25,85,13,85,16,75,21,68])
+  poly(blue,[19,69,25,76,23,84,15,84])
+  paw(19,85,blue,sky)
+  plate(mid,[53,59,65,58,68,67,76,79,80,82,70,83,60,74,56,70])
+  path(gold,[62,69,65,68,66,72,68,71,69,74],2)
+  paw(77,84,fur,lit)
+  ctx.save();ctx.translate(0,Math.round(dy/2))
+  plate(fur,[18,56,11,45,21,49,26,38,28,49,34,41,36,49,53,45,64,51,70,63,59,69,50,68,46,74,43,69,34,70,30,66,23,70,24,64,15,63])
+  poly(mid,[18,49,24,53,25,46,31,53,46,50,56,47,63,54,49,61,40,59,32,62,24,57])
+  poly(deep,[23,59,28,58,36,62,29,65])
+  path(lit,[36,51,50,47,55,50])
+  ctx.restore()
+  plate(fur,[29,59,40,62,41,71,37,77,39,86,28,86,29,78,27,73,28,68,24,65])
+  poly(mid,[31,68,37,71,34,79,35,85,30,84])
+  paw(34,86,mid,lit)
+  plate(mid,[45,62,56,61,60,68,58,75,60,87,63,90,52,92,49,87,49,73,46,69,43,70])
+  poly(fur,[46,67,51,69,53,87,50,87,49,74])
+  path(deep,[57,68,56,77,57,84],2)
+  for(let i=0;i<3;i++)box(55,71+i*5,2,3,gold)
+  paw(56,90,mid,lit)
+  ctx.save();ctx.translate(dx,dy)
+  plate(fur,[44,47,40,28,48,31,53,15,61,23,68,18,72,11,75,26,80,39,90,29,91,42,87,53,80,58,77,63,67,62,68,68,58,64,54,67,51,62,43,62,46,56,39,57])
+  poly(mid,[42,31,49,34,54,17,60,26,69,20,71,14,74,34,66,45,61,55,54,61,46,60,50,55,45,55,48,46])
+  poly(lit,[70,19,75,27,80,40,85,36,89,32,89,43,84,52,79,54,75,50,76,39,70,33])
+  poly(mid,[71,32,75,34,82,43,78,50,74,52,70,55,66,45])
+  plate(blue,[62,43,69,46,75,52,81,54,76,60,70,61,63,56])
+  poly(sky,[64,52,72,57,79,56,75,60,68,59])
+  box(76,58,5,2,ink);box(76,59,3,1,red)
+  oval(61,38,8,10,ink);oval(61,38,7,9,blue);oval(62,37,6,7,"#76abfa")
+  poly(amber,[58,42,60,34,64,38,64,42]);box(60,37,2,4,gold);box(62,40,2,2,white)
+  poly(ink,[66,46,74,52,69,55,66,53])
+  if(t%64!==32){poly(red,[67,47,73,52,68,54]);box(69,50,3,3,hot?white:gold);box(70,50,1,2,ink)}
+  path(ink,[65,45,73,51,76,52],2)
+  ctx.restore()
+  return [81+dx,58+dy]
+}
+function prism(t,dy,dx,hot,v){
+  const rim="#fff6bb",turq="#28e2ec",purple="#896ef3"
+  tail(31,53,24+v,9+v,v,hot)
+  plate(blue,[18,56,30,61,23,71,20,84,11,84,13,72])
+  poly(turq,[14,71,21,75,18,83,12,83]);paw(16,84,turq,white)
+  plate(fur,[56,54,67,54,64,69,69,81,62,85,54,73])
+  poly(blue,[58,63,64,62,63,75,66,79,61,77])
+  for(let i=0;i<3;i++)path(gold,[59,66+i*4,63,65+i*4],2)
+  paw(68,83,fur,purple)
+  ctx.save();ctx.translate(0,Math.round(dy/2))
+  plate(fur,[12,44,23,46,16,34,32,42,38,34,46,44,59,39,65,56,62,62,52,61,47,65,35,62,26,65,16,58,18,52],rim)
+  poly(mid,[16,46,28,47,20,38,37,48,26,55,18,53])
+  poly(turq,[13,44,24,46,32,53,20,48])
+  poly(rim,[40,46,58,43,60,54,55,58,50,55,49,61,40,59,43,56,38,54])
+  ctx.restore()
+  plate(fur,[19,53,30,50,36,60,31,69,30,83,34,86,22,86,22,72,18,64],ice)
+  poly(deep,[23,67,31,69,29,81,23,84]);poly(turq,[23,69,26,73,24,83,22,82])
+  paw(27,86,mid,purple)
+  plate(fur,[45,59,56,57,54,72,50,86,42,86,44,74,43,68,40,64],rim)
+  poly(mid,[51,63,53,65,49,83,46,86])
+  paw(47,87,fur,purple)
+  ctx.save();ctx.translate(dx,dy)
+  plate("#17162b",[59,54,48,45,34,45,40,39,17,25,32,26,42,29,26,8,48,20,50,4,59,14,68,9,71,22,79,22,82,33,87,43,78,50,65,48],rim)
+  poly(mid,[21,26,35,28,47,35,30,12,50,22,51,7,59,17,67,12,66,24,54,34,40,43])
+  poly(purple,[28,10,52,23,51,9,56,17,50,27,37,23])
+  poly(turq,[32,15,46,22,40,22,45,26,35,20])
+  poly(ice,[20,26,34,27,41,31,29,29])
+  poly(purple,[32,32,47,35,42,39])
+  poly(ink,[42,44,61,36,65,47,54,43])
+  poly(blue,[59,41,73,38,81,40,86,44,79,50,70,47,65,51])
+  poly(turq,[70,45,82,43,77,49,69,47])
+  plate("#1c1c30",[56,44,53,25,65,34,67,42,63,46],ice)
+  poly(turq,[55,28,64,36,64,41,61,43,57,40])
+  poly(amber,[58,33,62,37,62,41,60,40])
+  poly(ink,[68,38,78,40,75,45,70,45])
+  if(t%64!==32){box(71,40,5,4,red);box(73,40,2,3,hot?white:gold)}
+  path(ink,[67,37,78,41],2);box(81,43,4,2,red)
+  poly(rim,[78,47,81,46,80,54])
+  poly(hot?white:gold,[67,9,81,28,76,27,84,39,72,25,76,25])
+  poly(gold,[86,11,86,19,92,19,87,33,92,31,85,41,82,34,87,23,83,24])
+  path(white,[66,12,77,27,75,27,83,39])
+  ctx.restore()
+  path(hot?white:gold,[5,36+v,19,49,15,49,34,62,28,54,45,61],2)
+  return [86+dx,44+dy]
+}
+function toy(t,dy,dx,hot,v){
+  path(ink,[44,72,28,60,20,59,16,63,17,69,20+v,74],5)
+  path(mid,[44,72,28,60,20,59,17,63,18,69,21+v,74],2)
+  star(23+v,78+v,hot)
+  plate(fur,[36,59,55,59,63,66,61,79,65,88,57,90,51,78,46,78,41,89,34,90,34,72,26,67,32,67,27,62])
+  poly(blue,[35,72,43,79,41,88,35,89])
+  paw(38,89,blue,sky);paw(60,88,fur,mid)
+  plate(fur,[43,65,55,63,60,70,55,79,55,89,45,90,44,79,40,73])
+  poly(mid,[44,68,49,70,47,79,49,86,45,86])
+  poly(blue,[45,77,53,81,55,89,46,89]);paw(51,90,blue,sky)
+  ctx.save();ctx.translate(dx,dy)
+  plate(fur,[27,57,15,40,11,35,22,34,18,14,20,10,39,21,48,3,51,3,61,21,78,11,81,13,79,33,89,35,82,48,74,56,68,62,55,64,35,63])
+  poly(mid,[22,15,39,24,48,6,52,7,61,24,77,14,73,31,63,42,47,47,29,35])
+  poly("#464967",[33,27,41,26,49,10,54,21,62,26,59,34,43,36])
+  oval(51,48,23,14,blue);oval(54,53,16,7,sky)
+  for(const s of [-1,1]){
+    const x=50+s*27
+    oval(x,36,10,14,ink);oval(x,36,9,13,blue);oval(x,34,8,11,sky)
+    oval(x,36,6,9,deep);oval(x,36,5,8,amber);oval(x+1,36,4,7,gold)
+    const ex=53+10*s
+    if(t%58===30)box(ex-4,47,8,2,ink)
+    else{oval(ex,46,6,6,ink);oval(ex+1,45,3,4,hot?amber:mid);box(ex+2,43,2,2,white)}
   }
-  ctx.globalAlpha=.16
-  oval(51,y,27,27,"#50e5ff")
-  ctx.globalAlpha=1
-  oval(51,y,19,19,navy)
-  oval(51,y,17,17,ice)
-  oval(51,y,15,15,"#1971ba")
-  oval(51,y,13,13,"#123165")
-  poly(pulse?white:gold,[55,y-13,41,y+1,50,y+1,46,y+13,61,y-3,52,y-3])
-  for(let i=0;i<4;i++){
-    let a=i*1.57+t*.09
-    spark(51+23*Math.cos(a),y+23*Math.sin(a),2,i%2?white:gold)
+  poly(fur,[29,37,53,45,74,37,63,46,53,50,41,45])
+  oval(54,51,4,2,red);box(53,50,3,1,"#ff9b9f")
+  path(deep,[50,56,54,55,58,56])
+  ctx.restore()
+  return [86+dx,44+dy]
+}
+function luxray(t,index,thumb=false){
+  const u=t%42,hot=u>=9&&u<=24
+  const dx=hot?3:u<8?-2:0
+  const dy=hot?-2:u<8?3:Math.round(1.6*Math.sin(t*.36))
+  const v=Math.round(3*Math.sin(t*.27))
+  const [color,glow]=colors[index]
+  ctx.save()
+  if(!thumb){
+    oval(56,117,43,6,navy)
+    oval(56,117,41,4,glow)
+    oval(56,117,38,3,navy)
+    ctx.translate(5,26)
+    ctx.globalAlpha=hot ? .25 : .12
+    oval(49,52,43,41,color)
+    ctx.globalAlpha=1
   }
-  return [70,y]
+  const [x,y]=[prism,classic,toy][index](t,dy,dx,hot,v)
+  if(!thumb){
+    for(let i=0;i<8;i++){
+      const n=(t+11*i)%30
+      const a=i*2.4+t*.04, r=49-(u<9?u:0)
+      if(n<21)spark(49+Math.cos(a)*r,46+Math.sin(a)*r,1+Number(n<6),i%2?white:color)
+    }
+    const charge=Math.max(1,Math.min(6,Math.floor(u*.8)))
+    if(u<13||hot){
+      oval(x+3,y,charge+1,charge+1,glow)
+      oval(x+3,y,charge,charge,color)
+      spark(x+3,y,charge+2,white)
+    }
+  }
+  ctx.restore()
+  return [x+8,y+26]
 }
 function bolt(t,src){
-  const [x,y]=src, u=t%42
-  if(u>31)return
-  const p=[x,y,83,y-3+Math.round(4*Math.sin(t)),99,68+t%5,94,83,115,75+t%7,109,91,129,80+t%4,143,84]
-  ctx.globalAlpha=.32
-  path("#00bbff",p.map(v=>v-2),6)
+  const [x,y]=src,u=t%42
+  if(u<9||u>27)return
+  const [color,glow]=colors[style]
+  const p=[x,y,x+8,y-5+t%4,109,77+t%6,106,88,123,74+t%6,119,87,135,80+t%3,143,84]
+  const z=Math.min(7,(u-8)*1.0)
+  const points=p.slice(0,2*z+2)
+  ctx.globalAlpha=.4
+  path(glow,points.map(v=>v-2),6)
   ctx.globalAlpha=1
-  path("#39eaff",p.map(v=>v-1),3)
-  path(white,p)
-  if(u>8&&u<25)path(gold,[99,80,113,63,109,70,126,60])
-  const z=Math.min(1,u/15)
-  const i=Math.min(6,Math.floor(z*7))*2
-  const f=z*7-i/2
-  spark(p[i]+(p[i+2]-p[i])*f,p[i+1]+(p[i+3]-p[i+1])*f,4,white)
+  path(color,points.map(v=>v-1),3)
+  path(white,points)
+  if(u>=14&&u<24)path(color,[109,78,122,61,119,68,132,62])
+  if(u>=16&&u<23)path(ice,[119,88,125,94,119,93,131,101])
+  spark(p[z*2],p[z*2+1],4,white)
   if(u>=15){
     for(let i=0;i<8;i++){
-      const a=i*.7854, r=(u-15)*1.12
-      spark(143+Math.cos(a)*r,84+Math.sin(a)*r,Math.max(1,4-Math.floor(r/4)),i%2?ice:gold)
+      const a=i*.7854, r=(u-15)*1.45
+      spark(143+Math.cos(a)*r,84+Math.sin(a)*r,Math.max(1,4-Math.floor(r/4)),i%2?ice:color)
     }
   }
 }
@@ -230,14 +404,47 @@ function battery(t){
   box(x-2,y,42,19,navy);box(x+40,y+5,4,9,navy)
   box(x,y+2,38,15,ice);box(x+38,y+7,4,5,ice)
   box(x+2,y+4,34,11,navy)
-  const n=1+Math.floor(((t+22)%210)/42)
+  const n=1+Math.floor(((t+27)%210)/42)
   for(let k=0;k<5;k++)box(x+3+7*k,y+5,5,9,k<n?"#51ffb6":"#284c6d")
   if(t%42<8)spark(x+39,y,3,white)
 }
+const options=[...document.querySelectorAll("[data-lux]")]
+const display=document.querySelector(".card")
+const group=document.querySelector(".comparison")
+const scenes=[...group.querySelectorAll("canvas")]
+const compare=document.getElementById("compare")
+function setMode(all){
+  group.hidden=!all
+  display.hidden=all
+  compare.textContent=all?"Ver una":"Ver las tres"
+  compare.setAttribute("aria-pressed",String(all))
+  options.forEach((b,i)=>b.setAttribute("aria-pressed",String(!all&&i===style)))
+  paint()
+}
+compare.onclick=()=>setMode(group.hidden)
+options.forEach((b,i)=>{
+  b.onclick=()=>{style=i;setMode(false)}
+})
 function paint(){
+  const current=style
+  if(group.hidden)drawScene()
+  else scenes.forEach((c,i)=>{
+    style=i
+    ctx=c.getContext("2d")
+    drawScene()
+  })
+  style=current
+  options.forEach((b,i)=>{
+    ctx=b.querySelector("canvas").getContext("2d")
+    ctx.clearRect(0,0,100,96)
+    luxray(i===style&&group.hidden?frame:29,i,true)
+  })
+  ctx=canvas.getContext("2d")
+}
+function drawScene(){
   const t=frame,pulse=t%42>=15&&t%42<=26
   scenery(t)
-  const src=beacon(t,pulse)
+  const src=luxray(t,style)
   car(t,pulse)
   bolt(t,src)
   battery(t)
