@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070f25">
+<title>Kilovuelta · Arcade</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 20%,#193659,#070f25 74%);color:#eafaff;min-height:100svh;display:grid;place-items:center;font:16px/1.35 system-ui,sans-serif}
+main{width:min(92vw,780px);margin:28px auto}
+header,footer,.panel,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:20px}
+h1{font-size:clamp(22px,5.6vw,32px);letter-spacing:-.05em;margin:0}
+h1 i{font-style:normal;color:#62e8ff}
+.tag,small,button,.panel{font-family:ui-monospace,Consolas,monospace}
+.tag{color:#8bf4d6;letter-spacing:.13em;font-size:12px;text-transform:uppercase}
+.card{border:2px solid #477daa;border-radius:16px;box-shadow:0 6px 0 #070e24,0 20px 70px #0005;overflow:hidden;background:#0e2040}
+canvas{display:block;width:100%;image-rendering:pixelated;height:auto}
+.panel{padding:clamp(12px,3vw,24px);border-top:2px solid #5170a8;gap:4px;line-height:1.55}
+.panel div{display:grid;font-size:clamp(12px,3.3vw,23px)}
+small{font-size:clamp(9px,2.1vw,12px);text-transform:uppercase;color:#a6c8e9;letter-spacing:.07em}
+.panel div:last-child{color:#69ffce;text-align:right}
+footer{margin-top:22px;flex-wrap:wrap}
+nav{gap:6px;flex-wrap:wrap}
+button{color:#b4d7f0;font-weight:600;cursor:pointer;border:1px solid #345b7e;border-radius:9px;background:#102441;padding:11px 15px;min-height:44px}
+button:hover{border-color:#72e9fc}
+button[aria-pressed=true]{color:#10213e;background:#93e5ff;box-shadow:0 3px 0 #3485a5;border-color:#94fbff}
+button:focus-visible{outline:2px solid #ffd861;outline-offset:3px}
+p{font-size:13px;color:#a1bbd5;margin:20px 0 0}
+@media(max-width:540px){button{padding:9px 10px;font-size:12px}nav{gap:4px}footer{gap:8px}.tag{font-size:10px}}
+</style></head>
+<body><main>
+<header><h1>Kilovuelta <i>Arcade</i></h1><span class="tag">Boceto 2D</span></header>
+<div class="card">
+<canvas id="scene" width="320" height="144" role="img" aria-label="Kia EV3 azul escarcha recibiendo energía eléctrica en un paisaje de montaña"></canvas>
+<div class="panel">
+<div><small>Vehículo</small><b>KIA EV3</b></div>
+<div><small>Tiempo</small><b>01:30:00</b></div>
+<div><small>Potencia</small><b>2,0 kW</b></div>
+<div><small>Coste</small><b>0,48 €</b></div>
+</div></div>
+<footer><nav aria-label="Fondo"><button data-theme="0" aria-pressed="true">Noche</button><button data-theme="1" aria-pressed="false">Ocaso</button><button data-theme="2" aria-pressed="false">Nieve</button></nav>
+<button id="pause">Pausar</button></footer>
+<p>Kia EV3 · Frost Blue · Datos de ejemplo</p>
+</main><script>
+"use strict"
+const canvas=document.getElementById("scene")
+const ctx=canvas.getContext("2d")
+ctx.imageSmoothingEnabled=false
+const navy="#08142d",ice="#affaff",white="#f8ffff",gold="#ffdb67"
+const palettes=[
+  ["#0b0e35","#1c2366","#264794","#4b83cb","#62cde6","#2c568d","#112c59","#071f3e","#376398","#1e3763"],
+  ["#5361b4","#9578d0","#f58da6","#ffb483","#ffdf98","#b370a3","#613f82","#32265e","#cc789f","#57386f"],
+  ["#538fd3","#7eb6ed","#a6daf7","#c9f3ff","#ebfcff","#95bfdc","#487fab","#2c587f","#a4d5ec","#689cc8"]
+]
+let theme=0,frame=0,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches
+function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function line(x,y,X,Y,c,n=1){
+  const count=Math.max(1,Math.abs(X-x),Math.abs(Y-y))
+  for(let i=0;i<=count;i++)box(x+(X-x)*i/count,y+(Y-y)*i/count,n,n,c)
+}
+function path(c,p,n=1){
+  for(let i=2;i<p.length;i+=2)line(p[i-2],p[i-1],p[i],p[i+1],c,n)
+}
+function poly(c,p){
+  const ys=p.filter((_,i)=>i%2)
+  for(let y=Math.min(...ys);y<=Math.max(...ys);y++){
+    const hits=[]
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+      const a=p[i+1],b=p[j+1]
+      if((a>y)!==(b>y))hits.push(Math.round(p[i]+(p[j]-p[i])*(y-a)/(b-a)))
+    }
+    hits.sort((a,b)=>a-b)
+    for(let i=0;i<hits.length;i+=2)box(hits[i],y,hits[i+1]-hits[i]+1,1,c)
+  }
+}
+function oval(x,y,rx,ry,c){
+  for(let i=-ry;i<=ry;i++){
+    const dx=Math.round(rx*Math.sqrt(1-i*i/(ry*ry)))
+    box(x-dx,y+i,dx*2+1,1,c)
+  }
+}
+function spark(x,y,r,c){
+  box(x-r,y,r*2+1,1,c);box(x,y-r,1,2*r+1,c)
+  if(r>=4)box(x-1,y-1,3,3,c)
+}
+function scenery(t){
+  const p=palettes[theme]
+  for(let i=0;i<5;i++)box(0,i*16,320,16,p[i])
+  for(let i=0;i<120;i++){
+    const x=(i*111)%321,y=(i*53)%65
+    if(theme!==2 && (t+i)%29>4)box(x,y,1,1,i%4?p[3]:white)
+    if(i%27===2 && theme===0)spark(x,y,1+Number((i+t)%22<6),ice)
+  }
+  const sun=theme===1?"#ffedab":"#effcff"
+  oval(124,32,14,14,sun)
+  if(theme===0){box(117,24,5,3,"#c0e8ff");box(130,33,4,4,"#c0e8ff");box(122,40,5,2,"#b5e3fc")}
+  for(let i=0;i<8;i++){
+    const x=(i*149+Math.floor(t/5))%410-74,y=i*11%40+9
+    box(x,y,35,2,p[2]);box(x+9,y-2,19,3,p[2]);box(x+15,y-4,9,2,p[2]);box(x+40,y+1,8,1,p[2])
+  }
+  box(0,79,320,65,p[6])
+  for(const [x,y,w] of [[11,32,64],[56,49,66],[88,38,64],[165,26,70],[210,42,66],[299,26,82]]){
+    const base=84
+    poly(p[5],[x-w,base,x-12,y+10,x-9,y+10,x,y,x+w,base])
+    poly(p[6],[x,y,x+w,base,x+14,base,x+21,y+25])
+    poly(theme===0?"#81c3f6":theme===1?"#ffd1af":white,[x-26,y+20,x-12,y+10,x-9,y+10,x,y,x+22,y+15,x+8,y+9,x+13,y+17,x,y+7,x-8,y+18,x-7,y+11])
+    path(p[4],[x-10,y+13,x-17,y+21,x-35,y+32])
+  }
+  for(let i=0;i<66;i++){
+    const x=i*47%320,y=58+i*37%24,h=92-y
+    for(let k=0;k<3;k++){
+      const b=y+Math.round(h*(k+1)/4)
+      poly(p[7],[x,b-8,x-3-k,b+5,x+4+k,b+5])
+    }
+    box(x-1,y+12,3,20,p[7])
+  }
+  box(0,90,320,15,p[8])
+  for(let i=0;i<115;i++)box(i*113%320,90+i*7%14,1+i%11,1,i%3?p[5]:p[3])
+  box(0,103,320,41,p[9])
+  box(0,103,320,2,p[4])
+  for(let i=0;i<19;i++)line(i*20,106,i*32-90,143,p[6])
+  for(const y of [107,114,124,139])box(0,y,320,1,p[6])
+  for(let i=0;i<28;i++)box(i*41%320,110+i*11%34,5+i%13,1,p[8])
+}
+function wheel(x,y,r){
+  oval(x,y,r,14,navy)
+  oval(x,y,r-2,12,"#1d334a")
+  oval(x,y,r-3,10,"#9cb4cd")
+  oval(x,y,r-4,9,navy)
+  const a=r-5
+  poly(white,[x-a,y-4,x-2,y-9,x-2,y-2,x+a,y-2,x+a,y,x-a,y])
+  poly("#92b6d4",[x+a,y+4,x+2,y+9,x+2,y+2,x-a,y+2,x-a,y+1,x+a,y+1])
+  box(x-2,y-2,5,5,"#293958");box(x-1,y-1,3,3,"#a4d8ec")
+}
+function car(t,pulse){
+  const tint="#bcdff4",base="#8db7d6",shade="#547ea7"
+  oval(223,119,84,7,navy)
+  box(163,125,124,1,"#5bd5f7")
+  oval(167,112,11,12,navy)
+  poly(navy,[140,111,140,83,147,75,171,70,200,50,211,47,253,47,277,51,288,56,303,79,303,105,291,114,216,122,149,118])
+  poly(base,[142,108,142,85,149,77,174,72,204,51,252,49,279,53,288,59,301,79,301,100,287,107,205,113,158,111])
+  path(white,[172,71,204,50,217,48,253,48,279,52,288,58])
+  poly("#152c48",[171,72,201,52,215,50,249,50,282,56,293,70,284,68,285,75,224,73])
+  poly("#355779",[178,70,205,53,228,52,221,71])
+  poly("#698fab",[185,69,205,54,214,54,196,69])
+  poly("#416790",[230,71,239,53,249,54,252,72])
+  poly("#325574",[256,72,253,54,268,56,276,73])
+  poly("#668599",[232,68,239,54,244,54,238,68])
+  poly("#477191",[259,56,264,56,270,72,267,72])
+  path(navy,[228,51,233,46,246,46,265,49],2)
+  poly(tint,[149,78,174,72,226,73,214,78,191,82,151,82])
+  path(white,[148,77,172,72,223,72])
+  poly(shade,[143,89,198,88,209,94,207,110,142,110])
+  poly(shade,[236,100,273,94,284,100,280,109,245,112])
+  path("#497697",[257,76,259,92,259,104])
+  path(tint,[237,76,279,77,297,80])
+  box(253,82,6,1,"#557893");box(253,81,6,1,tint)
+  poly(navy,[212,108,216,92,222,84,233,84,241,94,245,103,271,101,275,87,281,84,292,84,301,94,302,105,282,112,215,118,141,115,141,109])
+  path("#668ba8",[215,101,219,92,224,87,232,87,239,95,241,101])
+  poly(tint,[244,110,247,106,270,104,273,107])
+  path(navy,[143,109,147,97,190,97,200,103,200,110],2)
+  box(149,100,42,2,"#91aec6")
+  box(159,101,21,7,navy)
+  // Matrícula EV3 de tres letras en píxeles.
+  for(const [offset,glyph] of [[161,"111100111100111"],[167,"101101101101010"],[173,"111001111001111"]]){
+    for(let i=0;i<15;i++)if(glyph[i]==="1")box(offset+i%3,102+Math.floor(i/3),1,1,white)
+  }
+  path(navy,[146,79,151,83,190,83,196,81,217,78],2)
+  poly(navy,[205,80,216,79,210,88,210,97,206,97,202,92])
+  path("#315372",[164,80,164,78,167,80,170,78,170,80,174,78,174,80])
+  box(226,69,12,5,navy);box(228,68,9,4,tint)
+  box(299,80,3,8,"#ff6f80")
+  wheel(229,110,12);wheel(289,108,10)
+  const beam=pulse?white:"#b1f5ff"
+  path(beam,[191,83,196,82,214,79,209,84,208,95],2)
+  path(beam,[148,80,144,82,142,87])
+  if(pulse){
+    box(141,84,12,1,white);box(198,86,18,1,white)
+    box(130,126,60,1,ice);box(151,129,28,1,"#4bd6ff")
+  }
+}
+function beacon(t,pulse){
+  const y=76+Math.round(Math.sin(t/5)*3)
+  oval(51,119,35,5,navy)
+  box(24,111,55,9,navy);box(28,110,47,5,"#415992");box(33,108,37,4,"#5978b4")
+  box(28,116,46,2,pulse?white:"#45d5ff")
+  for(let i=0;i<5;i++){
+    const a=(t+i*6)%30
+    box(34+i*9,108-a,1,4,ice)
+  }
+  ctx.globalAlpha=.16
+  oval(51,y,27,27,"#50e5ff")
+  ctx.globalAlpha=1
+  oval(51,y,19,19,navy)
+  oval(51,y,17,17,ice)
+  oval(51,y,15,15,"#1971ba")
+  oval(51,y,13,13,"#123165")
+  poly(pulse?white:gold,[55,y-13,41,y+1,50,y+1,46,y+13,61,y-3,52,y-3])
+  for(let i=0;i<4;i++){
+    let a=i*1.57+t*.09
+    spark(51+23*Math.cos(a),y+23*Math.sin(a),2,i%2?white:gold)
+  }
+  return [70,y]
+}
+function bolt(t,src){
+  const [x,y]=src, u=t%42
+  if(u>31)return
+  const p=[x,y,83,y-3+Math.round(4*Math.sin(t)),99,68+t%5,94,83,115,75+t%7,109,91,129,80+t%4,143,84]
+  ctx.globalAlpha=.32
+  path("#00bbff",p.map(v=>v-2),6)
+  ctx.globalAlpha=1
+  path("#39eaff",p.map(v=>v-1),3)
+  path(white,p)
+  if(u>8&&u<25)path(gold,[99,80,113,63,109,70,126,60])
+  const z=Math.min(1,u/15)
+  const i=Math.min(6,Math.floor(z*7))*2
+  const f=z*7-i/2
+  spark(p[i]+(p[i+2]-p[i])*f,p[i+1]+(p[i+3]-p[i+1])*f,4,white)
+  if(u>=15){
+    for(let i=0;i<8;i++){
+      const a=i*.7854, r=(u-15)*1.12
+      spark(143+Math.cos(a)*r,84+Math.sin(a)*r,Math.max(1,4-Math.floor(r/4)),i%2?ice:gold)
+    }
+  }
+}
+function battery(t){
+  const x=213,y=18+Math.round(1.5*Math.sin(t/6))
+  box(x-2,y,42,19,navy);box(x+40,y+5,4,9,navy)
+  box(x,y+2,38,15,ice);box(x+38,y+7,4,5,ice)
+  box(x+2,y+4,34,11,navy)
+  const n=1+Math.floor(((t+22)%210)/42)
+  for(let k=0;k<5;k++)box(x+3+7*k,y+5,5,9,k<n?"#51ffb6":"#284c6d")
+  if(t%42<8)spark(x+39,y,3,white)
+}
+function paint(){
+  const t=frame,pulse=t%42>=15&&t%42<=26
+  scenery(t)
+  const src=beacon(t,pulse)
+  car(t,pulse)
+  bolt(t,src)
+  battery(t)
+}
+const pause=document.getElementById("pause")
+function playback(){
+  pause.textContent=playing?"Pausar":"Reproducir"
+  pause.setAttribute("aria-label",pause.textContent+" animación")
+}
+pause.onclick=()=>{playing=!playing;playback()}
+document.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{
+  theme=Number(b.dataset.theme)
+  document.querySelectorAll("[data-theme]").forEach(o=>o.setAttribute("aria-pressed",String(o===b)))
+  paint()
+})
+playback()
+paint()
+setInterval(()=>{
+  if(!playing||document.hidden)return
+  frame=(frame+1)%4200
+  paint()
+},75)
+</script></body></html>
