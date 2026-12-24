@@ -21,23 +21,39 @@ function lightAt(date){
 }
 const names=["Noche","Atardecer","Día","Amanecer"]
 const navy="#08142d",ice="#affaff",white="#f8ffff",gold="#ffdb67"
-const palettes=[
-  ["#0b0e35","#1c2366","#264794","#4b83cb","#62cde6","#2c568d","#112c59","#071f3e","#376398","#1e3763"],
-  ["#5361b4","#9578d0","#f58da6","#ffb483","#ffdf98","#b370a3","#613f82","#32265e","#cc789f","#57386f"],
-  ["#538fd3","#7eb6ed","#a6daf7","#c9f3ff","#ebfcff","#95bfdc","#487fab","#2c587f","#a4d5ec","#689cc8"],
-  ["#7865aa","#a07cc9","#efabc5","#ffc39e","#ffe3b9","#9a8abd","#545882","#343d68","#d09dc3","#696093"]
+// Noche, atardecer, día y amanecer. Cada estación tiene su propio cielo y vegetación.
+const landscapes=[
+  [ // Invierno
+    ["#0b0e35","#1c2366","#264794","#4b83cb","#62cde6","#2c568d","#112c59","#071f3e","#376398","#1e3763"],
+    ["#5361b4","#9578d0","#f58da6","#ffb483","#ffdf98","#b370a3","#613f82","#32265e","#cc789f","#57386f"],
+    ["#679ed7","#8bc2e8","#bcdff0","#ffe5bd","#ffda96","#a6bfda","#6689ae","#2f526e","#a7d6ea","#7392ab"],
+    ["#7865aa","#a07cc9","#efabc5","#ffc39e","#ffe3b9","#9a8abd","#545882","#343d68","#d09dc3","#696093"]
+  ],
+  [ // Primavera
+    ["#14103d","#282565","#463e89","#806baa","#be9fd8","#534d8b","#303969","#13284c","#715995","#323460"],
+    ["#6061ab","#a969b7","#ef8d99","#ffb684","#ffe0a7","#ae7990","#66577d","#243e54","#cf8197","#7a5875"],
+    ["#60b1df","#94d4ed","#c7e9ef","#ffeabc","#ffdc89","#90bdac","#549989","#1c6758","#89d0be","#668b90"],
+    ["#9272bd","#cd85c7","#ffb3cb","#ffd6b4","#ffefbf","#bb8ab0","#666586","#244956","#daabc8","#77658c"]
+  ],
+  [ // Verano
+    ["#080e31","#10215b","#164782","#296b93","#51a8ad","#185578","#103752","#082e3a","#237591","#163755"],
+    ["#644798","#bc5e9d","#ff8266","#ffae55","#ffe490","#b56067","#6d3b5f","#323549","#df8064","#70405a"],
+    ["#42a8e4","#71cfed","#ade9ec","#ffeda9","#ffd36e","#91b7aa","#4c9381","#116259","#55d0ce","#55929c"],
+    ["#7462b4","#c085ae","#ffa286","#ffcc86","#fff1a0","#ba8388","#635d7e","#17495a","#ffbd87","#7b6983"]
+  ],
+  [ // Otoño
+    ["#18112d","#322047","#593259","#9f5568","#e98d67","#774464","#492a44","#25182d","#974f5a","#422c47"],
+    ["#6e4486","#b65071","#ee6b52","#ffae54","#ffdc84","#b45d4d","#753947","#4d2434","#e27750","#743f4e"],
+    ["#7eafce","#accee1","#ffe1b7","#ffd08d","#ffc169","#d3a373","#a46350","#643041","#e8a267","#96665c"],
+    ["#805895","#c77b95","#f4a67b","#ffca89","#ffe2a5","#cb8462","#874856","#553345","#e6a56a","#936073"]
+  ]
 ]
-const daylight=[
-  palettes[2],
-  ["#368be2","#55adf5","#92d8ff","#b5ebf5","#e5ffdb","#84bacc","#398c93","#155e63","#62c5d4","#6495b1"],
-  ["#2775d6","#399af0","#5fc2ff","#96e2ff","#fff2bf","#84afd4","#438298","#16596a","#46c4ea","#547ca1"],
-  ["#548ad2","#80baed","#aadcf2","#ffe5b6","#ffe5a0","#ccb399","#99665a","#683f45","#89b6ce","#85676b"]
-]
-function scene(canvas,paused){
+const seasons=["Invierno","Primavera","Verano","Otoño"]
+function scene(canvas){
   const ctx=canvas.getContext("2d")
   if(!ctx)return ()=>{}
   ctx.imageSmoothingEnabled=false
-  let light
+  let light,paused
   function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
   function line(x,y,X,Y,c,n=1){
     const count=Math.max(1,Math.abs(X-x),Math.abs(Y-y))
@@ -68,53 +84,119 @@ function scene(canvas,paused){
     box(x-r,y,r*2+1,1,c);box(x,y-r,1,2*r+1,c)
     if(r>=4)box(x-1,y-1,3,3,c)
   }
-  function scenery(t){
+  // El paisaje se extiende hasta los bordes. Los dos sprites conservan sus proporciones.
+  function scenery(t,bounds){
     const {phase:theme,season}=light
-    const p=theme===2?daylight[season]:palettes[theme]
-    for(let i=0;i<5;i++)box(0,i*16,320,16,p[i])
-    for(let i=0;i<120;i++){
-      const x=(i*111)%321,y=(i*53)%65
-      if(theme===0 && (t+i)%29>4)box(x,y,1,1,i%4?p[3]:white)
-      if(i%27===2 && theme===0)spark(x,y,1+Number((i+t)%22<6),ice)
+    const p=landscapes[season][theme]
+    const {l,r,top,bottom}=bounds
+    const w=r-l
+    box(l,top,w,80-top,p[0])
+    for(let i=1;i<5;i++)box(l,i*16,w,16,p[i])
+    if(theme===0){
+      for(let i=0;i<w*.55;i++){
+        const x=l+(i*137.73)%w,y=top+(i*53.41)%(65-top)
+        if((t+i)%29>4)box(x,y,1,1,i%4?p[3]:white)
+        if(i%27===2)spark(x,y,1+Number((i+t)%22<6),ice)
+      }
     }
-    const sun=theme===0?"#effcff":theme===2?"#fffac7":"#ffedab"
-    oval(124,theme===0?32:theme===2?20:42,14,14,sun)
+    const sun=theme===0?"#effcff":theme===2?"#ffe68a":"#ffedab"
+    const sy=theme===0?32:theme===2?20:42
+    ctx.globalAlpha=theme===2 ? .32:.13
+    oval(124,sy,22,22,sun)
+    ctx.globalAlpha=1
+    oval(124,sy,14,14,sun)
+    if(theme===2)oval(124,sy,11,11,"#fff9c6")
     if(theme===0){box(117,24,5,3,"#c0e8ff");box(130,33,4,4,"#c0e8ff");box(122,40,5,2,"#b5e3fc")}
-    for(let i=0;i<8;i++){
-      const x=(i*149+Math.floor(t/5))%410-74,y=i*11%40+9
+    for(let i=0;i<w/45;i++){
+      const x=l+(i*149+Math.floor(t/5))%(w+80)-65,y=i*11%40+9
       box(x,y,35,2,p[2]);box(x+9,y-2,19,3,p[2]);box(x+15,y-4,9,2,p[2]);box(x+40,y+1,8,1,p[2])
     }
-    box(0,79,320,65,p[6])
-    for(const [x,y,w] of [[11,32,64],[56,49,66],[88,38,64],[165,26,70],[210,42,66],[299,26,82]]){
+    box(l,79,w,65,p[6])
+    const peaks=[[11,32,64],[56,49,66],[88,38,64],[165,26,70],[210,42,66],[299,26,82]]
+    for(let i=1;i*59<w/2;i++){
+      peaks.unshift([11-59*i,27+i*13%23,73])
+      peaks.push([299+59*i,25+i*21%31,74])
+    }
+    for(const [x,y,size] of peaks){
       const base=84
-      poly(p[5],[x-w,base,x-12,y+10,x-9,y+10,x,y,x+w,base])
-      poly(p[6],[x,y,x+w,base,x+14,base,x+21,y+25])
-      poly(theme===0?"#81c3f6":theme!==2?"#ffd1af":season===0?white:p[4],[x-26,y+20,x-12,y+10,x-9,y+10,x,y,x+22,y+15,x+8,y+9,x+13,y+17,x,y+7,x-8,y+18,x-7,y+11])
+      poly(p[5],[x-size,base,x-12,y+10,x-9,y+10,x,y,x+size,base])
+      poly(p[6],[x,y,x+size,base,x+14,base,x+21,y+25])
+      poly(season===0?(theme===0?"#81c3f6":theme===2?white:"#ffd1af"):p[4],[x-26,y+20,x-12,y+10,x-9,y+10,x,y,x+22,y+15,x+8,y+9,x+13,y+17,x,y+7,x-8,y+18,x-7,y+11])
       path(p[4],[x-10,y+13,x-17,y+21,x-35,y+32])
     }
-    for(let i=0;i<66;i++){
-      const x=i*47%320,y=58+i*37%24,h=92-y
+    for(let i=0;i<w/5;i++){
+      const x=l+i*5+Math.round(2*Math.sin(i)),y=58+i*37%24,h=92-y
       for(let k=0;k<3;k++){
         const b=y+Math.round(h*(k+1)/4)
         poly(p[7],[x,b-8,x-3-k,b+5,x+4+k,b+5])
       }
       box(x-1,y+12,3,20,p[7])
-      if(season===0)poly(p[3],[x,y+Math.round(h/4)-8,x-3,y+Math.round(h/4)-8+6,x+3,y+Math.round(h/4)-8+6])
+      if(season===0)poly(p[3],[x,y+Math.round(h/4)-8,x-3,y+Math.round(h/4)-2,x+3,y+Math.round(h/4)-2])
     }
+    // Copas y partículas dibujadas al fondo para que el coche quede despejado.
     if(season===0){
-      for(let i=0;i<38;i++){
-        const x=(i*67+light.day+Math.floor(t/3))%320
-        const y=(i*29+Math.floor(t/2))%90
+      for(let i=0;i<w/8;i++){
+        const x=l+(i*67+light.day+Math.floor(t/3))%w
+        const y=top+(i*29+Math.floor(t/2))%(90-top)
         box(x,y,i%6===0?2:1,1,white)
       }
+    }else{
+      const tones=[
+        [],
+        [["#6b4784","#a164a5","#f9afda"],["#c45381","#fd8199","#ffd6ce"],["#d96094","#ff9fbb","#ffe0da"],["#b45186","#f684b7","#ffd4e3"]],
+        [["#0a4051","#156269","#85c681"],["#495246","#8e8842","#ffc958"],["#267d50","#76b743","#bee96b"],["#347069","#7a9a56","#ffdc84"]],
+        [["#7e3341","#ba533c","#fc9643"],["#bc362e","#f27726","#ffca4b"],["#bc4329","#ed761d","#ffd14f"],["#a64238","#e37535","#ffce65"]]
+      ][season][theme]
+      for(let i=0;i<w/23;i++){
+        const x=l+8+23*i+Math.round(5*Math.sin(i*1.7)), y=57+i*13%21
+        box(x-1,y+1,3,89-y,p[7])
+        oval(x,y+3,11,8,tones[0])
+        oval(x-5,y,8,6,tones[1])
+        oval(x+4,y-2,7,6,tones[1])
+        oval(x,y-6,7,4,tones[1])
+        for(let j=0;j<7;j++)box(x+(j*7+i)%14-8,y-7+(j*5+i)%10,3,2,tones[2])
+      }
+      if(season===2){
+        if(theme===0||theme===1){
+          for(let i=0;i<w/14;i++){
+            const x=l+i*71.7%w+4*Math.sin((i+t)/11),y=51+i*13%34+3*Math.sin((i+t)/8)
+            if((t+i*7)%29<16)spark(x,y,1,"#fff799")
+          }
+        }else{
+          for(let i=0;i<3;i++){
+            const x=l+(t+17*i)%(w+48)-12,y=17+4*i,d=Math.round(2*Math.cos(t*.55+i))
+            path(p[7],[x-4,y-d,x,y,x+4,y-d])
+          }
+        }
+      }else{
+        for(let i=0;i<w/13;i++){
+          const x=l+(i*61+light.day+t*.55+4*Math.sin(t*.12+i)+5)%w
+          const y=(i*29+t*.46)%93
+          box(x,y,season===1?2:3,2,tones[2])
+          box(x+Math.round(Math.cos(i+t*.24)*2),y+1,2,1,tones[1])
+        }
+      }
     }
-    box(0,90,320,15,p[8])
-    for(let i=0;i<115;i++)box(i*113%320,90+i*7%14,1+i%11,1,i%3?p[5]:p[3])
-    box(0,103,320,41,p[9])
-    box(0,103,320,2,p[4])
-    for(let i=0;i<19;i++)line(i*20,106,i*32-90,143,p[6])
-    for(const y of [107,114,124,139])box(0,y,320,1,p[6])
-    for(let i=0;i<28;i++)box(i*41%320,110+i*11%34,5+i%13,1,p[8])
+    box(l,90,w,15,p[8])
+    for(let i=0;i<w*.36;i++)box(l+i*113.1%w,90+i*7%14,1+i%11,1,i%3?p[5]:p[3])
+    box(l,103,w,bottom-103,p[9])
+    box(l,103,w,2,p[4])
+    for(let x=l;x<r;x+=20)line(x,106,x+(x-160)*.6,143,p[6])
+    for(const y of [107,114,124,139])box(l,y,w,1,p[6])
+    for(let i=0;i<w/12;i++)box(l+i*41.4%w,110+i*11%34,5+i%13,1,p[8])
+    if(bottom>150){
+      for(let x=-90;x<=410;x+=20){
+        line(x+(x-160)*.6,143,x+(x-160)*((bottom-106)*.016),bottom,p[6])
+      }
+      for(let y=161;y<bottom;y+=31)box(l,y,w,1,p[6])
+      for(let i=0;i<4;i++)box(l+(i*101+t*3)%(w+50)-50,147+34*i,29,1,p[8])
+    }
+    if(w>360){
+      for(let i=0;i<8;i++){
+        const x=l+(i*147+3*t)%(w+47)-46
+        box(x,130+i%3*4,24+i*3,1,i%2?ice:"#a8bfff")
+      }
+    }
   }
   function wheel(x,y,r){
     oval(x,y,r,14,navy)
@@ -282,64 +364,94 @@ function scene(canvas,paused){
     for(let k=0;k<5;k++)box(x+3+7*k,y+5,5,9,k<n?"#51ffb6":"#284c6d")
     if(t%42<8)spark(x+39,y,3,white)
   }
-  return (frame,sky)=>{
+  return (frame,sky,bounds,off)=>{
+    paused=off
     light=sky
-    scenery(frame)
+    ctx.save()
+    ctx.translate(-bounds.l,-bounds.top)
+    scenery(frame,bounds)
     const src=luxray(frame)
     car(frame,!paused&&frame%42>=15&&frame%42<=26)
     if(!paused)bolt(frame,src)
     battery(frame)
+    ctx.restore()
   }
 }
 
 class MiniCharge extends HTMLElement {
+  static get observedAttributes(){return ["data-light","data-season-index","data-stop","data-freeze","data-layout"]}
+  attributeChangedCallback(){this.refresh?.()}
   connectedCallback(){
     if(this.stop)return
     const canvas=document.createElement("canvas")
-    canvas.width=320
-    canvas.height=144
     this.replaceChildren(canvas)
-    const paused=!!this.closest(".isPaused")
-    const render=scene(canvas,paused)
+    const panel=this.closest(".activeCharge, .panorama")
+    const focus=panel?.querySelector(".artFocus")
+    if(this.hasAttribute("data-wide"))panel?.classList.add("panorama")
+    const render=scene(canvas)
     const motion=window.matchMedia("(prefers-reduced-motion: reduce)")
-    let frame=paused?33:18,visible=true,timeout,sky,minute
+    let frame=18,visible=true,timeout,sky,minute,bounds
     const draw=()=>{
       clearTimeout(timeout)
-      if(!visible||document.hidden)return
+      if(!visible||document.hidden||!bounds)return
       const now=new Date()
       const current=Math.floor(now.getTime()/60000)
       if(current!==minute){
         minute=current
         sky=lightAt(now)
+        if(/^[0-3]$/.test(this.dataset.light))sky.phase=Number(this.dataset.light)
+        if(/^[0-3]$/.test(this.dataset.seasonIndex))sky.season=Number(this.dataset.seasonIndex)
         this.dataset.phase=names[sky.phase]
-        this.dataset.season=["Invierno","Primavera","Verano","Otoño"][sky.season]
+        this.dataset.season=seasons[sky.season]
       }
-      const still=paused||motion.matches
-      render(still?(paused?33:18):frame,sky)
+      const paused=panel?.classList.contains("isPaused")||this.hasAttribute("data-stop")
+      const still=paused||motion.matches||this.hasAttribute("data-freeze")
+      render(paused?33:motion.matches?18:frame,sky,bounds,paused)
       if(!still)frame=(frame+1)%4200
       timeout=setTimeout(draw,still?60000-now.getTime()%60000:75)
     }
-    const resume=()=>{minute=undefined;draw()}
+    const measure=()=>{
+      const area=this.getBoundingClientRect()
+      const target=focus&&panel.classList.contains("panorama")?focus.getBoundingClientRect():area
+      if(!area.width||!area.height||!target.width||!target.height)return
+      const scale=Math.min(target.width/320,target.height/144)
+      const l=Math.round(160-(target.left-area.left+target.width/2)/scale)
+      const top=Math.round(72-(target.top-area.top+target.height/2)/scale)
+      const width=Math.ceil(area.width/scale),height=Math.ceil(area.height/scale)
+      if(canvas.width!==width)canvas.width=width
+      if(canvas.height!==height)canvas.height=height
+      bounds={l,top,r:l+width,bottom:top+height}
+      draw()
+    }
+    const resume=()=>{minute=undefined;measure()}
+    this.refresh=resume
     const observer=window.IntersectionObserver?new IntersectionObserver(entries=>{
       visible=entries[entries.length-1].isIntersecting
       resume()
     }):null
     observer?.observe(this)
+    const layout=window.ResizeObserver?new ResizeObserver(measure):null
+    layout?.observe(this)
+    if(focus)layout?.observe(focus)
+    window.addEventListener("resize",measure)
     document.addEventListener("visibilitychange",resume)
     window.addEventListener("pageshow",resume)
     motion.addEventListener?.("change",resume)
     this.stop=()=>{
       clearTimeout(timeout)
       observer?.disconnect()
+      layout?.disconnect()
+      window.removeEventListener("resize",measure)
       document.removeEventListener("visibilitychange",resume)
       window.removeEventListener("pageshow",resume)
       motion.removeEventListener?.("change",resume)
     }
-    draw()
+    measure()
   }
   disconnectedCallback(){
     this.stop?.()
     this.stop=null
+    this.refresh=null
   }
 }
 customElements.define("kv-mini",MiniCharge)

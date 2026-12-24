@@ -1,0 +1,108 @@
+/* Carga panorámica · escenario de borde a borde */
+.panorama .chargeStage{display:block;pointer-events:none}
+.panorama .chargeStage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated}
+.panorama .artFocus{grid-area:art;position:relative;min-width:0;width:100%;height:100%;pointer-events:none}
+.panorama{
+  position:relative;isolation:isolate;overflow:hidden;border:0;gap:0;
+  --side:clamp(214px,22vw,270px);
+  display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side);
+  grid-template-areas:"info art price" "info art actions";
+  grid-template-rows:1fr auto;
+  padding:0 clamp(20px,2.4vw,32px);align-items:center;
+  min-height:clamp(220px,21vw,254px);
+  color:white;background:#0d1d39;
+  border-radius:22px;box-shadow:0 14px 28px -15px #0e234f70,0 2px 5px #0a214521;
+  margin-bottom:18px
+}
+.panorama .chargeStage{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.panorama .chargeStage:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,15,38,.96),rgba(7,19,45,.8) 16%,transparent 33%,transparent 66%,rgba(5,15,38,.81) 83%,rgba(5,15,38,.96)),linear-gradient(0deg,#060e2544,transparent 35%);pointer-events:none}
+.panorama .chargeStatus b{color:#87ffd5;background:#0b373bc9;box-shadow:inset 0 0 0 1px #72ffc34d;padding:5px 12px;backdrop-filter:blur(8px)}
+.panorama .chargeStatus b:before{background:#62f9bd;box-shadow:0 0 0 3px #30fbb42e,0 0 8px #48ffc5}
+.panorama.isPaused .chargeStatus b{color:white;background:#314563}
+.panorama.isPaused .chargeStatus b:before{animation:none;background:white;box-shadow:none}
+.panorama .liveClock{color:#fff;font-size:16px;font-weight:650;letter-spacing:.045em}
+.panorama .chargeInfo strong{font-size:clamp(24px,2.4vw,31px);margin:12px 0 4px;line-height:1.15;letter-spacing:-.04em}
+.panorama .chargeInfo small,.panorama .livePrice small{color:#e3efff;font-size:14px;line-height:1.6}
+.panorama .chargeInfo .liveTariff{color:#98f5e6;font-weight:500;margin-top:3px}
+.panorama .chargeInfo,.panorama .livePrice{text-shadow:0 1px 5px #06183a}
+.panorama .livePrice{align-self:end;text-align:right;border:0;padding:24px 0 15px;display:block}
+.panorama .livePrice .liveAmount{color:#fff;justify-content:flex-end;align-items:baseline;font-size:clamp(34px,4.1vw,48px);font-weight:650;letter-spacing:-.045em;line-height:1.12;margin:3px 0}
+.panorama .liveFraction{color:#b4cbe9}
+.panorama .liveAmount b{color:#89fad8;font-size:.72em}
+.panorama .liveStats{padding-right:0;font-weight:600}
+.panorama .chargeButtons{flex-direction:row;justify-content:flex-end;margin-bottom:clamp(22px,2.8vw,36px);gap:8px}
+.panorama .chargeButtons button{color:white;background:#11244299;border:1px solid #ffffff66;padding:10px 14px;flex:none;min-height:44px;font-size:14px;white-space:nowrap;backdrop-filter:blur(8px)}
+.panorama .chargeButtons button:hover{background:#2c4162}
+.panorama .chargeButtons button:last-child{color:#042824;background:#86f8cf;border-color:#86f8cf}
+.panorama .chargeButtons button:last-child:hover{background:#b4ffe1}
+@media(min-width:881px) and (max-width:1020px){
+  .panorama{--side:206px}
+  .panorama .chargeButtons button{padding:9px 10px;flex:none}
+  .panorama .chargeStage:after{background:linear-gradient(90deg,#051026f5,#06122ddd 20%,transparent 33%,transparent 67%,#06122ddd 80%,#051026f5)}
+}
+@media(max-width:880px){
+ .panorama{grid-template-areas:"info info" "art art" "price actions";grid-template-columns:1fr auto;grid-template-rows:auto clamp(166px,40vw,235px) auto;padding:18px 20px;align-items:center}
+ .panorama .chargeStage:after{background:linear-gradient(180deg,#06112afa 0%,#091835bb 15%,transparent 33%,transparent 59%,#071631cb 76%,#07152bfa 100%)}
+ .panorama .chargeInfo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:3px 6px}
+ .panorama .chargeInfo .chargeStatus{grid-column:1;grid-row:1;gap:10px}
+ .panorama .chargeInfo strong{grid-column:2;grid-row:1;text-align:right;font-size:20px;margin:0}
+ .panorama .chargeInfo .editStartButton{grid-column:1;grid-row:2}
+ .panorama .chargeInfo small:not(.liveTariff){grid-column:2;grid-row:2;text-align:right}
+ .panorama .livePrice{text-align:left;align-self:center;padding:0}
+ .panorama .livePrice .liveAmount{justify-content:flex-start;font-size:32px}
+ .panorama .chargeButtons{margin:0}
+ .panorama .chargeButtons button{flex:none}
+}
+@media(max-width:600px){
+ .panorama{padding:16px;grid-template-areas:"info" "art" "price" "actions";grid-template-columns:minmax(0,1fr);grid-template-rows:auto clamp(137px,39vw,220px) auto auto;border-radius:18px}
+ .panorama .chargeStage:after{background:linear-gradient(180deg,#07152ef5,#0a1a36bd 14%,transparent 29%,transparent 49%,#06142ce6 68%,#06142cf7)}
+ .panorama .liveClock{font-size:14px}
+ .panorama .chargeInfo strong{font-size:17px}
+ .panorama .chargeStatus b{font-size:12px;padding:4px 10px}
+ .panorama .chargeInfo small,.panorama .livePrice small{font-size:12px}
+ .panorama .livePrice{display:grid;grid-template-columns:1fr auto;gap:0 6px;align-items:center;margin-top:5px}
+ .panorama .livePrice .liveAmount{font-size:clamp(26px,7vw,34px);margin:0;justify-content:flex-end;grid-column:2;grid-row:1/3}
+ .panorama .livePrice .liveStats{font-size:13px}
+ .panorama .chargeButtons{margin-top:14px}
+ .panorama .chargeButtons button{flex:1}
+}
+@media(max-width:375px){
+ .panorama{padding:13px 10px}
+ .panorama .chargeInfo small{font-size:11px}
+ .panorama .liveClock{font-size:12px}
+ .panorama .livePrice .liveStats{font-size:12px}
+ .panorama .livePrice .liveAmount{font-size:24px}
+}
+.panorama .chargeInfo .editStartButton{
+  display:block;width:fit-content;margin:3px 0;padding:5px 0;min-height:35px;
+  color:#e4f2ff;font-size:14px;border:0;background:transparent;
+  text-shadow:0 1px 5px #06183a;overflow-wrap:anywhere;line-height:1.3;
+}
+.panorama .editStartButton:hover{color:#a7ffe7;text-decoration:underline}
+.panorama .editStartButton:after{font-size:15px;margin-left:4px}
+.panorama .livePrice .liveActual{color:#b4ffea;line-height:1.3;font-size:13px}
+.panorama .chargeButtons button:focus-visible,.panorama .editStartButton:focus-visible{outline:2px solid white}
+.panorama .liveAmount{white-space:normal;overflow-wrap:anywhere}
+.panorama .liveAmount strong{min-width:0}
+.panorama .liveFraction,.panorama .liveAmount b{flex:none}
+@media(max-width:880px){
+ .panorama .chargeInfo .liveTariff{grid-area:3/1/4/3;margin:0;font-size:12px;line-height:1.2}
+ .panorama .chargeInfo .editStartButton{margin:0;min-height:28px;font-size:13px}
+ .panorama .chargeInfo .chargeStatus{flex-wrap:wrap}
+ .panorama .chargeInfo .chargeStatus b{white-space:nowrap}
+ .panorama .chargeInfo strong{min-width:0;line-height:1.15}
+ .panorama .chargeButtons button{padding:10px 12px}
+ .panorama .livePrice{border:0}
+}
+@media(max-width:600px){
+ .panorama .chargeInfo .editStartButton{font-size:12px}
+ .panorama .chargeInfo .liveTariff{font-size:11px}
+ .panorama .livePrice{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+ .panorama .livePrice .liveActual{grid-column:1/-1}
+ .panorama .chargeButtons button{padding:9px 5px}
+}
+@media(max-width:375px){
+ .panorama .chargeInfo .chargeStatus{gap:4px}
+ .panorama .chargeInfo .editStartButton{font-size:11px}
+ .panorama .chargeInfo .chargeStatus b{padding:4px 7px;font-size:11px}
+}

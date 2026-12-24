@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#f4f7f6">
   <title>Kilovuelta · Kia EV3</title>
   <link rel="stylesheet" href="css/estilos.css?v=11">
+  <link rel="stylesheet" href="css/panorama.css?v=12">
   <script src="js/calculos.js?v=10" defer></script>
   <script src="js/foto.js" defer></script>
   <script src="js/sync.js?v=10" defer></script>
-  <script src="js/mini.js?v=11" defer></script>
+  <script src="js/mini.js?v=12" defer></script>
   <script src="js/app.js?v=10" defer></script>
   <script src="js/nube.js?v=10" defer></script>
 </head>
@@ -28,7 +29,8 @@
  <div class="row" id="setup"><span>Configura tu tarifa para calcular el coste en casa.</span><button data-show="settings">Añadir tarifa</button></div>
  <div id="activeCharges"></div>
  <template id="evArt">
-  <kv-mini class="evArt" aria-hidden="true"></kv-mini>
+  <kv-mini class="chargeStage" data-wide aria-hidden="true"></kv-mini>
+  <span class="artFocus" aria-hidden="true"></span>
  </template>
  <div class="metrics" id="metrics"></div>
  <div class="panels">
