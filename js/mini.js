@@ -1,0 +1,346 @@
+// Kilovuelta · Luxray Mini y Kia EV3. La batería ilustrada indica actividad.
+;(()=>{
+"use strict"
+// Hora civil del dispositivo. Perfil solar aproximado de Madrid, sin geolocalización.
+function lightAt(date){
+  const year=date.getFullYear(),month=date.getMonth()
+  const day=(Date.UTC(year,month,date.getDate())-Date.UTC(year,0,0))/86400000
+  const rad=Math.PI/180
+  const tilt=23.44*rad*Math.sin(2*Math.PI*(day-81)/365.24)
+  const lat=40.42*rad
+  const halfDay=4*Math.acos((Math.sin(-.833*rad)-Math.sin(lat)*Math.sin(tilt))/(Math.cos(lat)*Math.cos(tilt)))/rad
+  const b=2*Math.PI*(day-81)/364
+  const equation=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b)
+  const standard=Math.max(new Date(year,0,1).getTimezoneOffset(),new Date(year,6,1).getTimezoneOffset())
+  const noon=795+standard-date.getTimezoneOffset()-equation
+  const rise=noon-halfDay,set=noon+halfDay
+  const mins=date.getHours()*60+date.getMinutes()
+  const season=Math.floor(((month+1)%12)/3)
+  const phase=mins<rise-35||mins>=set+35?0:mins<rise+45?3:mins>=set-45?1:2
+  return {phase,season,day}
+}
+const names=["Noche","Atardecer","Día","Amanecer"]
+const navy="#08142d",ice="#affaff",white="#f8ffff",gold="#ffdb67"
+const palettes=[
+  ["#0b0e35","#1c2366","#264794","#4b83cb","#62cde6","#2c568d","#112c59","#071f3e","#376398","#1e3763"],
+  ["#5361b4","#9578d0","#f58da6","#ffb483","#ffdf98","#b370a3","#613f82","#32265e","#cc789f","#57386f"],
+  ["#538fd3","#7eb6ed","#a6daf7","#c9f3ff","#ebfcff","#95bfdc","#487fab","#2c587f","#a4d5ec","#689cc8"],
+  ["#7865aa","#a07cc9","#efabc5","#ffc39e","#ffe3b9","#9a8abd","#545882","#343d68","#d09dc3","#696093"]
+]
+const daylight=[
+  palettes[2],
+  ["#368be2","#55adf5","#92d8ff","#b5ebf5","#e5ffdb","#84bacc","#398c93","#155e63","#62c5d4","#6495b1"],
+  ["#2775d6","#399af0","#5fc2ff","#96e2ff","#fff2bf","#84afd4","#438298","#16596a","#46c4ea","#547ca1"],
+  ["#548ad2","#80baed","#aadcf2","#ffe5b6","#ffe5a0","#ccb399","#99665a","#683f45","#89b6ce","#85676b"]
+]
+function scene(canvas,paused){
+  const ctx=canvas.getContext("2d")
+  if(!ctx)return ()=>{}
+  ctx.imageSmoothingEnabled=false
+  let light
+  function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+  function line(x,y,X,Y,c,n=1){
+    const count=Math.max(1,Math.abs(X-x),Math.abs(Y-y))
+    for(let i=0;i<=count;i++)box(x+(X-x)*i/count,y+(Y-y)*i/count,n,n,c)
+  }
+  function path(c,p,n=1){
+    for(let i=2;i<p.length;i+=2)line(p[i-2],p[i-1],p[i],p[i+1],c,n)
+  }
+  function poly(c,p){
+    const ys=p.filter((_,i)=>i%2)
+    for(let y=Math.min(...ys);y<=Math.max(...ys);y++){
+      const hits=[]
+      for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+        const a=p[i+1],b=p[j+1]
+        if((a>y)!==(b>y))hits.push(Math.round(p[i]+(p[j]-p[i])*(y-a)/(b-a)))
+      }
+      hits.sort((a,b)=>a-b)
+      for(let i=0;i<hits.length;i+=2)box(hits[i],y,hits[i+1]-hits[i]+1,1,c)
+    }
+  }
+  function oval(x,y,rx,ry,c){
+    for(let i=-ry;i<=ry;i++){
+      const dx=Math.round(rx*Math.sqrt(1-i*i/(ry*ry)))
+      box(x-dx,y+i,dx*2+1,1,c)
+    }
+  }
+  function spark(x,y,r,c){
+    box(x-r,y,r*2+1,1,c);box(x,y-r,1,2*r+1,c)
+    if(r>=4)box(x-1,y-1,3,3,c)
+  }
+  function scenery(t){
+    const {phase:theme,season}=light
+    const p=theme===2?daylight[season]:palettes[theme]
+    for(let i=0;i<5;i++)box(0,i*16,320,16,p[i])
+    for(let i=0;i<120;i++){
+      const x=(i*111)%321,y=(i*53)%65
+      if(theme===0 && (t+i)%29>4)box(x,y,1,1,i%4?p[3]:white)
+      if(i%27===2 && theme===0)spark(x,y,1+Number((i+t)%22<6),ice)
+    }
+    const sun=theme===0?"#effcff":theme===2?"#fffac7":"#ffedab"
+    oval(124,theme===0?32:theme===2?20:42,14,14,sun)
+    if(theme===0){box(117,24,5,3,"#c0e8ff");box(130,33,4,4,"#c0e8ff");box(122,40,5,2,"#b5e3fc")}
+    for(let i=0;i<8;i++){
+      const x=(i*149+Math.floor(t/5))%410-74,y=i*11%40+9
+      box(x,y,35,2,p[2]);box(x+9,y-2,19,3,p[2]);box(x+15,y-4,9,2,p[2]);box(x+40,y+1,8,1,p[2])
+    }
+    box(0,79,320,65,p[6])
+    for(const [x,y,w] of [[11,32,64],[56,49,66],[88,38,64],[165,26,70],[210,42,66],[299,26,82]]){
+      const base=84
+      poly(p[5],[x-w,base,x-12,y+10,x-9,y+10,x,y,x+w,base])
+      poly(p[6],[x,y,x+w,base,x+14,base,x+21,y+25])
+      poly(theme===0?"#81c3f6":theme!==2?"#ffd1af":season===0?white:p[4],[x-26,y+20,x-12,y+10,x-9,y+10,x,y,x+22,y+15,x+8,y+9,x+13,y+17,x,y+7,x-8,y+18,x-7,y+11])
+      path(p[4],[x-10,y+13,x-17,y+21,x-35,y+32])
+    }
+    for(let i=0;i<66;i++){
+      const x=i*47%320,y=58+i*37%24,h=92-y
+      for(let k=0;k<3;k++){
+        const b=y+Math.round(h*(k+1)/4)
+        poly(p[7],[x,b-8,x-3-k,b+5,x+4+k,b+5])
+      }
+      box(x-1,y+12,3,20,p[7])
+      if(season===0)poly(p[3],[x,y+Math.round(h/4)-8,x-3,y+Math.round(h/4)-8+6,x+3,y+Math.round(h/4)-8+6])
+    }
+    if(season===0){
+      for(let i=0;i<38;i++){
+        const x=(i*67+light.day+Math.floor(t/3))%320
+        const y=(i*29+Math.floor(t/2))%90
+        box(x,y,i%6===0?2:1,1,white)
+      }
+    }
+    box(0,90,320,15,p[8])
+    for(let i=0;i<115;i++)box(i*113%320,90+i*7%14,1+i%11,1,i%3?p[5]:p[3])
+    box(0,103,320,41,p[9])
+    box(0,103,320,2,p[4])
+    for(let i=0;i<19;i++)line(i*20,106,i*32-90,143,p[6])
+    for(const y of [107,114,124,139])box(0,y,320,1,p[6])
+    for(let i=0;i<28;i++)box(i*41%320,110+i*11%34,5+i%13,1,p[8])
+  }
+  function wheel(x,y,r){
+    oval(x,y,r,14,navy)
+    oval(x,y,r-2,12,"#1d334a")
+    oval(x,y,r-3,10,"#9cb4cd")
+    oval(x,y,r-4,9,navy)
+    const a=r-5
+    poly(white,[x-a,y-4,x-2,y-9,x-2,y-2,x+a,y-2,x+a,y,x-a,y])
+    poly("#92b6d4",[x+a,y+4,x+2,y+9,x+2,y+2,x-a,y+2,x-a,y+1,x+a,y+1])
+    box(x-2,y-2,5,5,"#293958");box(x-1,y-1,3,3,"#a4d8ec")
+  }
+  function car(t,pulse){
+    const tint="#bcdff4",base="#8db7d6",shade="#547ea7"
+    oval(223,119,84,7,navy)
+    box(163,125,124,1,"#5bd5f7")
+    oval(167,112,11,12,navy)
+    poly(navy,[140,111,140,83,147,75,171,70,200,50,211,47,253,47,277,51,288,56,303,79,303,105,291,114,216,122,149,118])
+    poly(base,[142,108,142,85,149,77,174,72,204,51,252,49,279,53,288,59,301,79,301,100,287,107,205,113,158,111])
+    path(white,[172,71,204,50,217,48,253,48,279,52,288,58])
+    poly("#152c48",[171,72,201,52,215,50,249,50,282,56,293,70,284,68,285,75,224,73])
+    poly("#355779",[178,70,205,53,228,52,221,71])
+    poly("#698fab",[185,69,205,54,214,54,196,69])
+    poly("#416790",[230,71,239,53,249,54,252,72])
+    poly("#325574",[256,72,253,54,268,56,276,73])
+    poly("#668599",[232,68,239,54,244,54,238,68])
+    poly("#477191",[259,56,264,56,270,72,267,72])
+    path(navy,[228,51,233,46,246,46,265,49],2)
+    poly(tint,[149,78,174,72,226,73,214,78,191,82,151,82])
+    path(white,[148,77,172,72,223,72])
+    poly(shade,[143,89,198,88,209,94,207,110,142,110])
+    poly(shade,[236,100,273,94,284,100,280,109,245,112])
+    path("#497697",[257,76,259,92,259,104])
+    path(tint,[237,76,279,77,297,80])
+    box(253,82,6,1,"#557893");box(253,81,6,1,tint)
+    poly(navy,[212,108,216,92,222,84,233,84,241,94,245,103,271,101,275,87,281,84,292,84,301,94,302,105,282,112,215,118,141,115,141,109])
+    path("#668ba8",[215,101,219,92,224,87,232,87,239,95,241,101])
+    poly(tint,[244,110,247,106,270,104,273,107])
+    path(navy,[143,109,147,97,190,97,200,103,200,110],2)
+    box(149,100,42,2,"#91aec6")
+    box(159,101,21,7,navy)
+    // Matrícula EV3 de tres letras en píxeles.
+    for(const [offset,glyph] of [[161,"111100111100111"],[167,"101101101101010"],[173,"111001111001111"]]){
+      for(let i=0;i<15;i++)if(glyph[i]==="1")box(offset+i%3,102+Math.floor(i/3),1,1,white)
+    }
+    path(navy,[146,79,151,83,190,83,196,81,217,78],2)
+    poly(navy,[205,80,216,79,210,88,210,97,206,97,202,92])
+    path("#315372",[164,80,164,78,167,80,170,78,170,80,174,78,174,80])
+    box(226,69,12,5,navy);box(228,68,9,4,tint)
+    box(299,80,3,8,"#ff6f80")
+    wheel(229,110,12);wheel(289,108,10)
+    const beam=pulse?white:"#b1f5ff"
+    path(beam,[191,83,196,82,214,79,209,84,208,95],2)
+    path(beam,[148,80,144,82,142,87])
+    if(pulse){
+      box(141,84,12,1,white);box(198,86,18,1,white)
+      box(130,126,60,1,ice);box(151,129,28,1,"#4bd6ff")
+    }
+  }
+  const ink="#080d20",fur="#1c1c35",mid="#363858",lit="#545a82",blue="#3e8bea",sky="#72cdff",deep="#25448a",amber="#f1a327",red="#ed4054"
+  const energy=["#bb9aff","#7540ec"]
+  function plate(c,p,border=ink){
+    path(border,p.concat(p.slice(0,2)),2)
+    poly(c,p)
+  }
+  function star(x,y,hot){
+    ctx.save();ctx.translate(x,y)
+    plate(amber,[-7,-1,-2,-2,0,-7,3,-2,8,-2,4,2,5,7,0,4,-5,7,-4,2])
+    poly(hot?white:gold,[-6,-1,-1,-1,0,-6,2,-1,7,-1,2,2,3,5,0,3,-4,5,-3,1])
+    box(-1,-2,2,2,white);ctx.restore()
+  }
+  function paw(x,y,c,light){
+    oval(x,y,6,3,ink);box(x-5,y-2,10,4,c);box(x-4,y-3,7,2,c)
+    box(x+1,y-2,3,2,light);box(x-3,y-1,2,1,light)
+  }
+  function toy(t,dy,dx,hot,v){
+    path(ink,[44,72,28,60,20,59,16,63,17,69,20+v,74],5)
+    path(mid,[44,72,28,60,20,59,17,63,18,69,21+v,74],2)
+    star(23+v,78+v,hot)
+    plate(fur,[36,59,55,59,63,66,61,79,65,88,57,90,51,78,46,78,41,89,34,90,34,72,26,67,32,67,27,62])
+    poly(blue,[35,72,43,79,41,88,35,89])
+    paw(38,89,blue,sky);paw(60,88,fur,mid)
+    plate(fur,[43,65,55,63,60,70,55,79,55,89,45,90,44,79,40,73])
+    poly(mid,[44,68,49,70,47,79,49,86,45,86])
+    poly(blue,[45,77,53,81,55,89,46,89]);paw(51,90,blue,sky)
+    ctx.save();ctx.translate(dx,dy)
+    plate(fur,[27,57,15,40,11,35,22,34,18,14,20,10,39,21,48,3,51,3,61,21,78,11,81,13,79,33,89,35,82,48,74,56,68,62,55,64,35,63])
+    poly(mid,[22,15,39,24,48,6,52,7,61,24,77,14,73,31,63,42,47,47,29,35])
+    poly("#464967",[33,27,41,26,49,10,54,21,62,26,59,34,43,36])
+    oval(51,48,23,14,blue);oval(54,53,16,7,sky)
+    for(const s of [-1,1]){
+      const x=50+s*27
+      oval(x,36,10,14,ink);oval(x,36,9,13,blue);oval(x,34,8,11,sky)
+      oval(x,36,6,9,deep);oval(x,36,5,8,amber);oval(x+1,36,4,7,gold)
+      const ex=53+10*s
+      if(t%58===30)box(ex-4,47,8,2,ink)
+      else{oval(ex,46,6,6,ink);oval(ex+1,45,3,4,hot?amber:mid);box(ex+2,43,2,2,white)}
+    }
+    poly(fur,[29,37,53,45,74,37,63,46,53,50,41,45])
+    oval(54,51,4,2,red);box(53,50,3,1,"#ff9b9f")
+    path(deep,[50,56,54,55,58,56])
+    ctx.restore()
+    return [86+dx,44+dy]
+  }
+  function luxray(t){
+    const u=t%42,hot=u>=9&&u<=24
+    const dx=hot?3:u<8?-2:0
+    const dy=hot?-2:u<8?3:Math.round(1.6*Math.sin(t*.36))
+    const v=Math.round(3*Math.sin(t*.27))
+    const [color,glow]=energy
+    ctx.save()
+    {
+      oval(56,117,43,6,navy)
+      oval(56,117,41,4,glow)
+      oval(56,117,38,3,navy)
+      ctx.translate(5,26)
+      ctx.globalAlpha=hot ? .25 : .12
+      oval(49,52,43,41,color)
+      ctx.globalAlpha=1
+    }
+    const [x,y]=toy(t,dy,dx,hot,v)
+    {
+      for(let i=0;i<8;i++){
+        const n=(t+11*i)%30
+        const a=i*2.4+t*.04, r=49-(u<9?u:0)
+        if(n<21)spark(49+Math.cos(a)*r,46+Math.sin(a)*r,1+Number(n<6),i%2?white:color)
+      }
+      const charge=Math.max(1,Math.min(6,Math.floor(u*.8)))
+      if(u<13||hot){
+        oval(x+3,y,charge+1,charge+1,glow)
+        oval(x+3,y,charge,charge,color)
+        spark(x+3,y,charge+2,white)
+      }
+    }
+    ctx.restore()
+    return [x+8,y+26]
+  }
+  function bolt(t,src){
+    const [x,y]=src,u=t%42
+    if(u<9||u>27)return
+    const [color,glow]=energy
+    const p=[x,y,x+8,y-5+t%4,109,77+t%6,106,88,123,74+t%6,119,87,135,80+t%3,143,84]
+    const z=Math.min(7,(u-8)*1.0)
+    const points=p.slice(0,2*z+2)
+    ctx.globalAlpha=.4
+    path(glow,points.map(v=>v-2),6)
+    ctx.globalAlpha=1
+    path(color,points.map(v=>v-1),3)
+    path(white,points)
+    if(u>=14&&u<24)path(color,[109,78,122,61,119,68,132,62])
+    if(u>=16&&u<23)path(ice,[119,88,125,94,119,93,131,101])
+    spark(p[z*2],p[z*2+1],4,white)
+    if(u>=15){
+      for(let i=0;i<8;i++){
+        const a=i*.7854, r=(u-15)*1.45
+        spark(143+Math.cos(a)*r,84+Math.sin(a)*r,Math.max(1,4-Math.floor(r/4)),i%2?ice:color)
+      }
+    }
+  }
+  function battery(t){
+    const x=213,y=18+Math.round(1.5*Math.sin(t/6))
+    box(x-2,y,42,19,navy);box(x+40,y+5,4,9,navy)
+    box(x,y+2,38,15,ice);box(x+38,y+7,4,5,ice)
+    box(x+2,y+4,34,11,navy)
+    const n=paused?1:1+Math.floor(((t+27)%210)/42)
+    for(let k=0;k<5;k++)box(x+3+7*k,y+5,5,9,k<n?"#51ffb6":"#284c6d")
+    if(t%42<8)spark(x+39,y,3,white)
+  }
+  return (frame,sky)=>{
+    light=sky
+    scenery(frame)
+    const src=luxray(frame)
+    car(frame,!paused&&frame%42>=15&&frame%42<=26)
+    if(!paused)bolt(frame,src)
+    battery(frame)
+  }
+}
+
+class MiniCharge extends HTMLElement {
+  connectedCallback(){
+    if(this.stop)return
+    const canvas=document.createElement("canvas")
+    canvas.width=320
+    canvas.height=144
+    this.replaceChildren(canvas)
+    const paused=!!this.closest(".isPaused")
+    const render=scene(canvas,paused)
+    const motion=window.matchMedia("(prefers-reduced-motion: reduce)")
+    let frame=paused?33:18,visible=true,timeout,sky,minute
+    const draw=()=>{
+      clearTimeout(timeout)
+      if(!visible||document.hidden)return
+      const now=new Date()
+      const current=Math.floor(now.getTime()/60000)
+      if(current!==minute){
+        minute=current
+        sky=lightAt(now)
+        this.dataset.phase=names[sky.phase]
+        this.dataset.season=["Invierno","Primavera","Verano","Otoño"][sky.season]
+      }
+      const still=paused||motion.matches
+      render(still?(paused?33:18):frame,sky)
+      if(!still)frame=(frame+1)%4200
+      timeout=setTimeout(draw,still?60000-now.getTime()%60000:75)
+    }
+    const resume=()=>{minute=undefined;draw()}
+    const observer=window.IntersectionObserver?new IntersectionObserver(entries=>{
+      visible=entries[entries.length-1].isIntersecting
+      resume()
+    }):null
+    observer?.observe(this)
+    document.addEventListener("visibilitychange",resume)
+    window.addEventListener("pageshow",resume)
+    motion.addEventListener?.("change",resume)
+    this.stop=()=>{
+      clearTimeout(timeout)
+      observer?.disconnect()
+      document.removeEventListener("visibilitychange",resume)
+      window.removeEventListener("pageshow",resume)
+      motion.removeEventListener?.("change",resume)
+    }
+    draw()
+  }
+  disconnectedCallback(){
+    this.stop?.()
+    this.stop=null
+  }
+}
+customElements.define("kv-mini",MiniCharge)
+})()

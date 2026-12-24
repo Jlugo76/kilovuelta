@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luxray Mini · Kilovuelta</title>
+<meta name="theme-color" content="#09122b">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#19375c,#09122b 70%);font:16px/1.45 system-ui,sans-serif;color:#f5fbff}
+main{width:min(92vw,840px);margin:24px auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(21px,5vw,32px);letter-spacing:-.04em;margin:0}
+span{color:#ab96ff}
+small{color:#b0d1ef;font-size:14px}
+kv-mini{display:block;position:relative;margin:18px 0 42px;aspect-ratio:320/144}
+kv-mini::after{content:attr(data-phase) " · " attr(data-season);position:absolute;top:calc(100% + 10px);left:0;color:#9beadd;font:600 14px system-ui}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:14px;box-shadow:0 0 0 1px #75a0c4,0 6px 0 #020b1a}
+footer{padding-top:12px}
+a{padding:10px 15px;text-decoration:none;background:#d8f6ff;color:#122247;font-weight:650;border-radius:12px}
+</style>
+<script src="../../js/mini.js?v=11" defer></script>
+</head>
+<body>
+<main>
+<header><h1>Luxray <span>Mini</span></h1><small>Kia EV3 · Azul escarcha</small></header>
+<kv-mini role="img" aria-label="Luxray Mini lanza rayos al Kia EV3"></kv-mini>
+<footer><small>Vista previa según tu hora local</small><a href="../../">Abrir Kilovuelta →</a></footer>
+</main>
+</body>
+</html>
