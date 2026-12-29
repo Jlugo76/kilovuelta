@@ -179,6 +179,8 @@ function previewStart(){
     const details=[clockText(live.elapsed)]
     if(live.kwh!==null) details.push(fmt(live.kwh,3)+" kWh")
     if(live.cost!==null) details.push((live.fixed?"":"≈ ")+money(Math.round(live.cost*100)))
+    const forecast=forecastCharge(updated,live,now)
+    if(forecast.finish!=null) details.push("Fin aprox. "+endText(forecast.finish,now))
     $("startPreview").textContent=details.join(" · ")
     return updated
   }catch(error){
@@ -209,11 +211,114 @@ $("startForm").onsubmit=event=>{
     selectPeriod(updated.date.slice(0,7))
   }catch(error){$("startError").textContent=error.message}
 }
+function readOptional(input){
+  return input.value===""?null:input.valueAsNumber
+}
+function setTargetHint(input,start){
+  input.placeholder=String(defaultTarget(start))
+  input.setCustomValidity(input.value!=="" && start!=null && input.valueAsNumber<=start?
+    "El objetivo debe superar el porcentaje inicial.":"")
+}
+function spanText(ms){
+  return ms<60000?"< 1 min":duration(ms/60000)
+}
+function endText(ms,now){
+  const at=new Date(Math.round(ms/60000)*60000)
+  const day=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())
+  const days=(day(at)-day(new Date(now)))/86400000
+  const prefix=days===0?"":days===1?"Mañana ":at.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+" "
+  return prefix+two(at.getHours())+":"+two(at.getMinutes())
+}
+function levelText(f){
+  if(f.level==null)return f.gain==null?"—":"+"+fmt(f.gain,1)+" puntos"
+  if(!f.reached && Math.round(f.level*10)/10>=f.target)return "< "+f.target.toLocaleString("es-ES")+" %"
+  return "≈ "+fmt(f.level,1)+" %"
+}
+function previewForecast(row,now){
+  const live=liveCost(row,state.config,now)
+  const f=forecastCharge(row,live,now)
+  if(f.reason)return (f.level!=null?("Batería "+levelText(f)+" · "):"")+f.reason
+  return "Batería "+levelText(f)+" · Objetivo "+f.target+" % · Total "+spanText(f.total)+
+    " · Faltan "+spanText(f.remaining)+" · Fin aprox. "+endText(f.finish,now)
+}
+function forecastPanel(item){
+  const band=element("div",undefined,"chargeForecast")
+  const level=element("div",undefined,"socEstimate")
+  const label=element("div")
+  const value=element("b"),goal=element("span")
+  label.append(value,goal)
+  const track=element("div",undefined,"socTrack")
+  track.setAttribute("aria-hidden","true")
+  const fill=element("i"),mark=element("em")
+  track.append(fill,mark)
+  level.append(label,track)
+  const times=element("div",undefined,"forecastTimes")
+  const cells=["Duración total","Faltan","Fin previsto"].map(title=>{
+    const col=element("div"),v=element("b")
+    col.append(element("small",title),v)
+    times.append(col)
+    return v
+  })
+  const note=element("div",undefined,"forecastNote")
+  band.append(level,times,note)
+  item.append(band)
+  const stage=item.querySelector(".chargeStage")
+  return (row,live,now)=>{
+    const f=forecastCharge(row,live,now)
+    value.textContent=(f.level==null&&f.gain!=null?"Ganancia ":"Batería ")+levelText(f)
+    goal.textContent="Objetivo "+f.target.toLocaleString("es-ES")+" %"
+    track.hidden=f.level==null
+    if(f.level!=null){
+      fill.style.width=f.level+"%"
+      mark.style.left=f.target+"%"
+      if(stage && Number(stage.dataset.level)!==Math.round(f.level*10)/10)stage.dataset.level=String(Math.round(f.level*10)/10)
+    }
+    note.hidden=!f.reason
+    times.hidden=!!f.reason
+    note.textContent=f.reason||""
+    if(!f.reason){
+      cells[0].textContent=spanText(f.total)
+      cells[1].textContent=spanText(f.remaining)
+      cells[2].textContent=endText(f.finish,now)
+    }
+  }
+}
+function meterDraft(row,now){
+  const start=readOptional($("meterStart"))
+  const target=readOptional($("meterTarget"))
+  const kw=readOptional($("meterPower"))
+  const reading=readOptional($("meterRead"))
+  const rate=meterRate(row)??readOptional($("meterRate"))
+  const meter=changePower({...row,start},kw,reading,now)
+  return {...row,start,target,meter,rate,calculatedRate:false}
+}
+function previewMeter(){
+  setTargetHint($("meterTarget"),readOptional($("meterStart")))
+  const now=Date.now()
+  $("meterForecast").textContent=meterRow && $("meterForm").matches(":valid")?
+    previewForecast(meterDraft(meterRow,now),now):""
+}
+$("meterForm").oninput=previewMeter
+function pendingDraft(row,now){
+  const previous=state.rows.find(r=>r.id===editing)
+  const origin=!previous && row.date===openedDate?openedAt:Date.parse(row.date)
+  const same=previous?.pending && previous.place===row.place
+  const kw=readOptional(field("chargePower"))
+  const target=readOptional(field("chargeTarget"))
+  let meter=same?changePower({...reviseStart(previous,row.date,now),start:row.start},kw,null,now):{origin,kwh:null,at:null,kw}
+  if(!same || previous.measured!==row.measured){
+    // Una lectura introducida con la potencia se toma en el instante de guardar.
+    meter={origin,kw,kwh:row.measured,at:row.measured===null?null:Math.max(origin,now)}
+  }
+  return {...row,target,meter,pending:true,energy:null,cents:null,finish:"",rate:Number.isFinite(row.rate)?row.rate:null}
+}
 function openMeter(row){
   meterRow=row
   const meter=meterFor(row)
   $("meterError").textContent=""
   $("meterPower").value=meter.kw??""
+  $("meterStart").value=row.start??""
+  $("meterTarget").value=row.target??""
   const price=meterRate(row)
   $("meterRate").readOnly=price!==null
   $("meterRate").value=price===null?"":Number(price.toFixed(6))
@@ -225,22 +330,18 @@ function openMeter(row){
   $("meterPrevious").textContent=meter.at!==null?
     (meter.accumulated?"Acumulado · ":"Última lectura · ")+fmt(meter.kwh,3)+" kWh a las "+new Date(meter.at).toLocaleTimeString("es-ES"):
     row.measured!==null?"Lectura guardada · "+fmt(row.measured,3)+" kWh":""
+  previewMeter()
   $("meter").showModal()
 }
 for(const [id,power] of [["pausePower",0],["slowPower",2],["regularPower",3.6]]){
-  $(id).onclick=()=>{$("meterPower").value=power}
+  $(id).onclick=()=>{$("meterPower").value=power;previewMeter()}
 }
 $("meterForm").onsubmit=event=>{
   event.preventDefault()
   const row=state.rows.find(r=>r.id===meterRow?.id)
-  const number=id=>$(id).value===""?null:$(id).valueAsNumber
   try{
     if(!row?.pending) throw Error("Esta carga ya no está en curso.")
-    const kw=number("meterPower")
-    const reading=number("meterRead")
-    const rate=meterRate(row)??number("meterRate")
-    const meter=changePower(row,kw,reading,Date.now())
-    const updated={...row,meter,rate,calculatedRate:false}
+    const updated=meterDraft(row,Date.now())
     persist({...state,rows:state.rows.map(r=>r.id===row.id?updated:r)})
     $("meter").close()
     render()
@@ -288,10 +389,11 @@ function drawActive(rows){
     adjust.setAttribute("aria-label","Ajustar contador del "+details[0])
     buttons.append(adjust,finish)
     item.append($("evArt").content.cloneNode(true),info,price,buttons)
-    active.append(item)
+    const updateForecast=forecastPanel(item)
     currentClocks.push(now=>{
       const live=liveCost(row,state.config,now)
       const value=live.cost==null?"—":fmt(live.cost,live.fixed?2:4)
+      updateForecast(row,live,now)
       clock.textContent=clockText(live.elapsed)
       caption.textContent=live.cost===null?"Coste pendiente":row.paid!=null?"Total del recibo":
         live.fixed?"Coste según lectura":live.limited?"Límite estimado":"Coste estimado"
@@ -309,9 +411,10 @@ function drawActive(rows){
         "Última lectura · "+money(Math.round((meter.kwh*live.rate+Number.EPSILON)*100)):""
       actual.hidden=!actual.textContent
     })
+    currentClocks[currentClocks.length-1](Date.now())
+    active.append(item)
   }
   if(currentClocks.length){
-    tickCharges()
     liveTimer=setInterval(tickCharges,1000)
   }
 }
@@ -510,6 +613,7 @@ function openCharge(row){
   openedDate=now
   openedAt=Date.now()
   field("chargePower").value=row?.pending?meterFor(row).kw??"":""
+  field("chargeTarget").value=row?.pending?row.target??"":""
   field("chargePower").required=!!row?.pending && meterFor(row).kw!==null
   if(row){
     for(const key of ["date","km","minutes","start","end","provider","station","paid","place","measured","rate"]){
@@ -550,7 +654,17 @@ function updateEstimate(){
   const canPend=row.end===null && (row.measured===null || !editing || state.rows.some(r=>r.id===editing && r.pending))
   $("saveCharge").hidden=!canFinish
   $("savePending").hidden=!canPend
-  $("powerLabel").hidden=!canPend
+  $("planning").hidden=!canPend
+  field("chargeTarget").disabled=!canPend
+  setTargetHint(field("chargeTarget"),row.start)
+  $("sessionForecast").textContent=""
+  if(canPend && field("chargePower").value!=="" && row.date && field("chargePower").validity.valid &&
+     field("chargeTarget").validity.valid && (row.start===null || (row.start>=0 && row.start<=100))){
+    const now=Date.now()
+    try{
+      $("sessionForecast").textContent=previewForecast(pendingDraft(row,now),now)
+    }catch(error){$("sessionForecast").textContent=error.message}
+  }
   field("chargePower").disabled=!canPend
   $("pendingHelp").hidden=!canPend
   field("measured").required=canFinish && outside
@@ -579,7 +693,7 @@ field("date").oninput=()=>{field("date").max=localTime()}
 $("new").onclick=()=>openCharge()
 form.onsubmit=event=>{
   event.preventDefault()
-  const row=draft()
+  let row=draft()
   // Un recibo medido puede estar completo aunque no indique los porcentajes.
   const pending=event.submitter===$("savePending") || (row.end===null && row.measured===null)
   if(pending){
@@ -590,17 +704,9 @@ form.onsubmit=event=>{
     const valid=form.reportValidity()
     updateEstimate()
     if(!valid) return
-    const previous=state.rows.find(r=>r.id===editing)
-    const origin=!previous && row.date===openedDate?openedAt:Date.parse(row.date)
-    const same=previous?.pending && previous.place===row.place
-    const kw=field("chargePower").value===""?null:field("chargePower").valueAsNumber
     try{
-      row.meter=same?changePower(reviseStart(previous,row.date,Date.now()),kw,null,Date.now()):{origin,kwh:null,at:null,kw}
+      row=pendingDraft(row,Date.now())
     }catch(error){$("alert").textContent=error.message;return}
-    if(same && previous.measured!==row.measured){
-      row.meter={origin:row.meter.origin,kw,kwh:null,at:null}
-    }
-    Object.assign(row,{pending:true,energy:null,cents:null,finish:"",rate:Number.isFinite(row.rate)?row.rate:null})
   }
   row.id=editing??(crypto.randomUUID?.()??Date.now()+"-"+Math.random())
   const rows=state.rows.filter(r=>r.id!==editing)

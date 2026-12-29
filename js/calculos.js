@@ -72,6 +72,7 @@ function validSession(row){
   if(row.pending!==undefined && typeof row.pending!=="boolean") return false
   if(row.meter!==undefined && !validMeter(row.meter)) return false
   if(row.pending){
+    if(row.target!=null && (!Number.isFinite(row.target)||row.target<=0||row.target>100||(start!=null&&row.target<=start)))return false
     if(end!==null || energy!==null || cents!==null || row.finish) return false
     if(rate!==null && (!Number.isFinite(rate) || rate<0)) return false
   }else if(!((measured!==null || (start!==null && end!==null)) &&
@@ -205,4 +206,31 @@ function reviseStart(row,date,now){
     }
   }
   return {...row,date,meter}
+}
+
+// El objetivo sirve para la previsión. Solo el usuario confirma el porcentaje final.
+function defaultTarget(start){
+  return start>=80?100:80
+}
+function forecastCharge(row,live,now){
+  const {capacity,loss}=row.config
+  const target=row.target??defaultTarget(row.start)
+  const meter=meterFor(row)
+  const gain=live.kwh==null?null:live.kwh*(100-loss)/capacity
+  const level=row.start==null||gain===null?null:Math.min(100,row.start+gain)
+  const result={target,level,gain,remaining:null,total:null,finish:null}
+  if(row.start==null)return {...result,reason:"Añade la batería inicial para calcular el fin."}
+  if(level!=null && level>=target-1e-8){
+    return {...result,remaining:0,reached:true,reason:"Objetivo estimado alcanzado. Comprueba el coche."}
+  }
+  if(live.kw===0)return {...result,reason:"En pausa · El fin se recalculará al reanudar."}
+  if(!(live.kw>0)||level===null)return {...result,reason:"Indica la potencia para calcular el fin."}
+  if(meter.kwh===null && row.measured!=null){
+    return {...result,reason:"Confirma los kWh actuales en «Cambiar kW»."}
+  }
+  const need=(target-level)*capacity/(100-loss)
+  const remaining=need*3600000/live.kw
+  const finish=Math.max(now,meter.origin,meter.at??0)+remaining
+  if(!Number.isFinite(new Date(finish).getTime()))return {...result,reason:"Revisa la potencia indicada."}
+  return {...result,finish,remaining:finish-now,total:finish-meter.origin}
 }

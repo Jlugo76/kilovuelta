@@ -360,8 +360,12 @@ function scene(canvas){
     box(x-2,y,42,19,navy);box(x+40,y+5,4,9,navy)
     box(x,y+2,38,15,ice);box(x+38,y+7,4,5,ice)
     box(x+2,y+4,34,11,navy)
-    const n=paused?1:1+Math.floor(((t+27)%210)/42)
-    for(let k=0;k<5;k++)box(x+3+7*k,y+5,5,9,k<n?"#51ffb6":"#284c6d")
+    const level=Number(canvas.parentElement?.dataset.level)
+    const n=Number.isFinite(level)?Math.min(5,level/20):paused?1:1+Math.floor(((t+27)%210)/42)
+    for(let k=0;k<5;k++){
+      box(x+3+7*k,y+5,5,9,"#284c6d")
+      if(k<n)box(x+3+7*k,y+5,Math.min(5,Math.ceil(5*(n-k))),9,"#51ffb6")
+    }
     if(t%42<8)spark(x+39,y,3,white)
   }
   return (frame,sky,bounds,off)=>{
