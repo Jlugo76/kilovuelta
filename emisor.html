@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Kilovuelta · Preparar emisor solar</title>
+<link rel="stylesheet" href="css/estilos.css">
+<main>
+<h1>Vincular Home Assistant</h1>
+<section>
+<h2>Clave del emisor solar</h2>
+<p>Este generador funciona en tu navegador. No envía la clave. Para cambiar el emisor debes registrar su huella en el servidor de Kilovuelta y guardar la clave en Home Assistant.</p>
+<button type="button" class="primary" id="make">Generar clave local</button>
+<div id="result" hidden>
+<p>Huella SHA-256 para el administrador</p>
+<p id="hash"></p>
+<p>Solo para secrets.yaml de Home Assistant</p>
+<button type="button" id="copy">Copiar línea privada</button>
+<p id="feedback" role="status"></p>
+<small>Al cerrar esta página se pierde la clave generada. Conserva la línea privada solo en tu Green.</small>
+</div></section>
+<p><a href="./">Volver a Kilovuelta</a></p></main>
+<script src="js/emisor.js"></script>
+</html>
