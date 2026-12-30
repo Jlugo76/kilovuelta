@@ -136,6 +136,7 @@ function switchAccount(user){
   clearTimeout(timer)
   pendingTransfer=null
   account=user
+  window.kvSolar?.connect(service,user?.id)
   blocked=dirty=false
   storageKey=user?guestKey+".account."+user.id:guestKey
   state=blank()

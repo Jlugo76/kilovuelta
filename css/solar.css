@@ -1,0 +1,26 @@
+.pv {
+ display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;
+ align-items:center;gap:14px;padding:17px 22px;margin:0 0 16px;
+ background:linear-gradient(110deg,#fffbef,white 53%);border:1px solid #e6e8df;
+ border-radius:20px;box-shadow:var(--shadow);color:var(--ink);
+}
+.pvMark {display:grid;place-items:center;height:44px;color:#a46708;background:#ffedbb;border-radius:15px}
+.pvTitle small {display:block;font-size:13px;color:var(--muted)}
+.pvValue {font-size:clamp(21px,2.4vw,27px);font-weight:700;letter-spacing:-.7px;white-space:nowrap}
+.pvMore {display:contents}
+.pvMore summary {display:flex;justify-content:flex-end;gap:8px;cursor:pointer;min-height:44px;font-size:13px;color:var(--muted);font-weight:600}
+.pvMore summary::-webkit-details-marker {display:none}
+.pvMore summary:after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 3px 1px}
+.pvMore[open] summary:after {transform:rotate(225deg);margin-bottom:-3px}
+.pvMore div {grid-column:1/-1;color:var(--muted);font-size:14px;max-width:76ch}
+#pvState:before {content:"";display:inline-block;width:7px;height:7px;margin:0 7px 1px 0;border-radius:50%;background:currentColor}
+.pv[data-live="yes"] #pvState {color:var(--teal)}
+.pv[data-live="no"] #pvState {color:#915909}
+@media(max-width:640px) {
+ .pv {grid-template-columns:36px 1fr auto;gap:4px 10px;padding:14px 15px 6px}
+ .pvMark {height:36px;border-radius:12px}
+ .pvTitle {font-size:14px}
+ .pvTitle small {font-size:12px}
+ .pvMore summary {grid-column:1/-1;justify-content:space-between;min-height:38px}
+ .pvMore div {padding-bottom:10px;font-size:13px}
+}
